@@ -1,0 +1,13 @@
+{
+  "name": "opendeepstash-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An open, learning-first short-form educational feed prototype.",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "license": "AGPL-3.0-or-later"
+}

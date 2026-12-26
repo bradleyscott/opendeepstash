@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f4f2ec" />
+    <meta name="description" content="A learning-first, open educational feed prototype." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <title>OpenDeepstash — a feed for learning</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#feed">Skip to lessons</a>
+    <header class="app-header">
+      <a class="brand" href="/" aria-label="OpenDeepstash home">
+        <span class="brand-mark" aria-hidden="true">o/</span>
+        <span>open<span>learn</span></span>
+      </a>
+      <div class="header-actions">
+        <span class="local-label"><span aria-hidden="true"></span> On your device</span>
+        <button class="text-button" id="tune-button" type="button">Tune feed</button>
+      </div>
+    </header>
+
+    <main id="feed" class="feed" aria-label="Personalized lesson feed"></main>
+
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button class="nav-item active" id="feed-nav" type="button" aria-current="page">
+        <span aria-hidden="true">⌁</span>For you
+      </button>
+      <button class="nav-item" id="saved-nav" type="button">
+        <span aria-hidden="true">□</span>Saved <span id="saved-count" class="count" hidden></span>
+      </button>
+      <button class="nav-item" id="profile-nav" type="button">
+        <span aria-hidden="true">◌</span>Your learning
+      </button>
+    </nav>
+
+    <dialog id="tune-dialog" class="sheet">
+      <form method="dialog" class="sheet-inner" id="tune-form">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-heading">
+          <div>
+            <p class="eyebrow">You are in control</p>
+            <h2>Tune your feed</h2>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Close" type="submit">×</button>
+        </div>
+        <p class="muted">Choose what you want more of. Your interactions also adjust these topics locally; no account or tracking server is involved.</p>
+        <fieldset class="topic-grid" id="topic-options">
+          <legend class="sr-only">Topics to include</legend>
+        </fieldset>
+        <div class="setting-row">
+          <label for="exploration">Explore beyond my usual topics</label>
+          <input id="exploration" type="range" min="0" max="40" step="5" value="20" />
+        </div>
+        <button class="primary-button" value="save" id="save-tuning" type="submit">Update my feed</button>
+        <button class="link-button danger" id="reset-profile" type="button">Reset local learning profile</button>
+      </form>
+    </dialog>
+
+    <dialog id="saved-dialog" class="sheet">
+      <div class="sheet-inner">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-heading">
+          <div><p class="eyebrow">Your library</p><h2>Saved lessons</h2></div>
+          <button class="icon-button close-dialog" aria-label="Close" type="button">×</button>
+        </div>
+        <div id="saved-list" class="saved-list"></div>
+      </div>
+    </dialog>
+
+    <dialog id="profile-dialog" class="sheet">
+      <div class="sheet-inner">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-heading">
+          <div><p class="eyebrow">Transparent by design</p><h2>Your learning profile</h2></div>
+          <button class="icon-button close-dialog" aria-label="Close" type="button">×</button>
+        </div>
+        <div id="profile-content"></div>
+      </div>
+    </dialog>
+
+    <dialog id="reading-dialog" class="sheet">
+      <div class="sheet-inner">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-heading">
+          <div><p class="eyebrow">Continuous reading</p><h2 id="reading-title"></h2></div>
+          <button class="icon-button close-dialog" aria-label="Close" type="button">×</button>
+        </div>
+        <div id="reading-content" class="reading-content"></div>
+      </div>
+    </dialog>
+
+    <dialog id="why-dialog" class="sheet">
+      <div class="sheet-inner">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-heading">
+          <div><p class="eyebrow">No black box</p><h2>Why this lesson?</h2></div>
+          <button class="icon-button close-dialog" aria-label="Close" type="button">×</button>
+        </div>
+        <div id="why-content"></div>
+      </div>
+    </dialog>
+
+    <template id="lesson-template">
+      <article class="lesson" aria-roledescription="lesson">
+        <div class="lesson-meta">
+          <span class="topic-label"></span>
+          <span class="duration-label"></span>
+        </div>
+        <div class="lesson-stage">
+          <div class="pages" tabindex="0" aria-label="Lesson pages. Swipe, use arrow keys, or use the previous and next buttons."></div>
+          <div class="lesson-navigation">
+            <button class="page-prev" type="button" aria-label="Previous page">←</button>
+            <div class="page-progress" aria-hidden="true"></div>
+            <span class="page-status" aria-live="polite"></span>
+            <button class="page-next" type="button" aria-label="Next page">→</button>
+          </div>
+        </div>
+        <div class="lesson-footer">
+          <div class="lesson-title-wrap">
+            <h2 class="lesson-title"></h2>
+            <div class="lesson-links"><button class="why-button" type="button">Why this?</button><button class="continuous-button" type="button">Read as one page</button></div>
+          </div>
+          <div class="lesson-actions" aria-label="Lesson actions">
+            <button class="action-button save-button" type="button" aria-pressed="false"><span aria-hidden="true">□</span><span class="action-label">Save</span></button>
+            <button class="action-button like-button" type="button" aria-pressed="false"><span aria-hidden="true">＋</span><span class="action-label">More</span></button>
+            <button class="action-button dislike-button" type="button" aria-pressed="false"><span aria-hidden="true">−</span><span class="action-label">Less</span></button>
+          </div>
+        </div>
+        <div class="attribution">
+          <a class="source-link" target="_blank" rel="noopener noreferrer">Source ↗</a>
+          <a class="license-link" target="_blank" rel="noopener noreferrer">License ↗</a>
+          <span class="change-note"></span>
+        </div>
+      </article>
+    </template>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

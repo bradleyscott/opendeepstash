@@ -1,0 +1,241 @@
+export const topics = ['Psychology', 'Physics', 'Economics', 'Astronomy', 'Biology', 'Philosophy'];
+
+export const lessons = [
+  {
+    id: 'spacing-effect',
+    title: 'Remember more by studying less often',
+    topics: ['Psychology'],
+    format: 'cards',
+    durationMinutes: 2,
+    quality: 0.95,
+    accent: 'coral',
+    source: {
+      label: 'Wikipedia contributors — Spacing effect',
+      url: 'https://en.wikipedia.org/wiki/Spacing_effect',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      changes: 'Abridged and rearranged; original visual explanation and quiz added.',
+    },
+    pages: [
+      {
+        kicker: 'A useful counterintuitive idea',
+        title: 'Cramming feels productive. Forgetting helps you remember.',
+        text: ['The spacing effect is the finding that learning spread across sessions is usually retained better than the same learning massed into one session.'],
+        visual: 'memory',
+      },
+      {
+        kicker: 'Make it practical',
+        title: 'Review just as the memory becomes effortful',
+        text: ['Instead of rereading immediately, close the material and try to retrieve the idea later. A simple starting rhythm is one day, three days, then a week.'],
+        bullets: ['Retrieve before you reread', 'Increase intervals after success', 'Shorten them after a miss'],
+      },
+      {
+        kicker: 'Check your understanding',
+        quiz: {
+          question: 'Which plan is most likely to support long-term retention?',
+          answers: ['One 60-minute session tonight', 'Three 20-minute sessions across a week', 'Rereading the same page five times now'],
+          correct: 1,
+          explanation: 'Distributing practice creates spaced retrieval opportunities. The best interval depends on how long you need to remember the material.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'blue-sky',
+    title: 'Why is the sky blue?',
+    topics: ['Physics'],
+    format: 'video',
+    durationMinutes: 3,
+    quality: 0.98,
+    accent: 'blue',
+    source: {
+      label: 'NASA Space Place — Why Is the Sky Blue?',
+      url: 'https://spaceplace.nasa.gov/blue-sky/en/',
+      license: 'NASA media reuse terms',
+      licenseUrl: 'https://www.nasa.gov/nasa-brand-center/images-and-media/',
+      changes: 'Video embedded unchanged; accompanying text and quiz abridged for this demo.',
+    },
+    pages: [
+      {
+        kicker: 'Watch · 2 min 48 sec',
+        title: 'Sunlight is white. The atmosphere sorts it.',
+        text: ['NASA explains how shorter wavelengths of visible light scatter more strongly in Earth’s atmosphere.'],
+        video: {
+          src: 'https://spaceplace.nasa.gov/review/blue-sky/why-is-the-sky-blue_1920x1080.mp4',
+          poster: 'https://spaceplace.nasa.gov/resources/video-thumbnails/why-is-the-sky-blue.en.jpg',
+        },
+      },
+      {
+        kicker: 'The mechanism',
+        title: 'Small molecules redirect short waves more strongly',
+        text: ['Air molecules are much smaller than the wavelengths of visible light. This produces Rayleigh scattering: scattering intensity rises sharply as wavelength gets shorter.'],
+        visual: 'scatter',
+      },
+      {
+        kicker: 'One useful nuance',
+        quiz: {
+          question: 'If violet scatters even more than blue, why does the sky not look violet?',
+          answers: ['Violet cannot enter the atmosphere', 'Our eyes are less sensitive to violet and sunlight contains less of it', 'The ocean reflects blue light upward'],
+          correct: 1,
+          explanation: 'The spectrum of sunlight and the sensitivity of human vision both matter. Scattering alone is only part of the explanation.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'compound-growth',
+    title: 'The quiet power of compounding',
+    topics: ['Economics'],
+    format: 'interactive',
+    durationMinutes: 3,
+    quality: 0.94,
+    accent: 'green',
+    source: {
+      label: 'Wikipedia contributors — Compound interest',
+      url: 'https://en.wikipedia.org/wiki/Compound_interest',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      changes: 'Abridged and rearranged; original visual explanation and quiz added.',
+    },
+    pages: [
+      {
+        kicker: 'Try it yourself',
+        title: 'Growth starts earning growth of its own',
+        text: ['Move the controls. This simplified model compounds annually and ignores taxes, inflation, fees, and market uncertainty.'],
+        simulation: 'compound',
+      },
+      {
+        kicker: 'The mental model',
+        title: 'The exponent does the heavy lifting',
+        text: ['With an initial amount P, annual rate r, and t years, annual compounding gives P(1 + r)ᵗ. Early contributions have more time to compound.'],
+        visual: 'growth',
+      },
+      {
+        kicker: 'Check your understanding',
+        quiz: {
+          question: 'At a fixed positive annual return, what happens when you double the time horizon?',
+          answers: ['The final balance exactly doubles', 'The final balance is squared relative to its original multiple', 'Only the original deposit grows'],
+          correct: 1,
+          explanation: 'If the growth multiple is (1+r)ᵗ, doubling t changes it to (1+r)²ᵗ—the original multiple squared.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'fermi-paradox',
+    title: 'Where is everybody?',
+    topics: ['Astronomy'],
+    format: 'animation',
+    durationMinutes: 2,
+    quality: 0.91,
+    accent: 'violet',
+    source: {
+      label: 'Wikipedia contributors — Fermi paradox',
+      url: 'https://en.wikipedia.org/wiki/Fermi_paradox',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      changes: 'Abridged and rearranged; original visual explanation and quiz added.',
+    },
+    pages: [
+      {
+        kicker: 'An astronomical puzzle',
+        title: 'A vast, old galaxy should offer many chances for life',
+        text: ['The Fermi paradox names the tension between arguments for extraterrestrial civilizations and the absence of confirmed evidence for them.'],
+        visual: 'orbit',
+      },
+      {
+        kicker: 'Think in assumptions',
+        title: 'The paradox is a question, not proof that we are alone',
+        text: ['Possible explanations change different assumptions: life is rare, civilizations are brief, interstellar travel is hard, signals are difficult to detect, or we have not searched enough.'],
+        bullets: ['How often does life begin?', 'How long do technological civilizations last?', 'What evidence would we recognize?'],
+      },
+      {
+        kicker: 'Reason it through',
+        quiz: {
+          question: 'Which observation would most directly weaken the Fermi paradox?',
+          answers: ['A larger estimate of stars in the galaxy', 'A verified extraterrestrial technological signal', 'A new science-fiction story about aliens'],
+          correct: 1,
+          explanation: 'The paradox concerns the lack of confirmed evidence. Verified technosignatures would directly remove that absence.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'immune-memory',
+    title: 'How your immune system remembers',
+    topics: ['Biology'],
+    format: 'animation',
+    durationMinutes: 2,
+    quality: 0.93,
+    accent: 'gold',
+    source: {
+      label: 'Wikipedia contributors — Immunological memory',
+      url: 'https://en.wikipedia.org/wiki/Immunological_memory',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      changes: 'Abridged and rearranged; original visual explanation and quiz added.',
+    },
+    pages: [
+      {
+        kicker: 'Your adaptive immune system',
+        title: 'A first encounter can prepare you for the next one',
+        text: ['After some B and T lymphocytes respond to a pathogen, specialized memory cells can persist and respond more quickly when the same antigen appears again.'],
+        visual: 'immune',
+      },
+      {
+        kicker: 'The key distinction',
+        title: 'Memory is specific, not a general shield',
+        text: ['Adaptive immune memory targets features encountered before. It is different from general inflammation and does not make every future infection impossible.'],
+        bullets: ['Recognize a familiar antigen', 'Respond faster and more strongly', 'Different pathogens require different responses'],
+      },
+      {
+        kicker: 'Check your understanding',
+        quiz: {
+          question: 'What is the defining advantage of immune memory?',
+          answers: ['It prevents all infections', 'It enables a faster response to a previously encountered antigen', 'It replaces the need for every other immune defense'],
+          correct: 1,
+          explanation: 'Memory lymphocytes support a faster, often stronger secondary response, but no single defense guarantees that infection or illness cannot occur.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'dichotomy-control',
+    title: 'A Stoic filter for a noisy day',
+    topics: ['Philosophy'],
+    format: 'cards',
+    durationMinutes: 2,
+    quality: 0.88,
+    accent: 'sand',
+    source: {
+      label: 'Internet Encyclopedia of Philosophy — Epictetus',
+      url: 'https://iep.utm.edu/epictetus/',
+      license: 'Source for further reading; demo text is original',
+      licenseUrl: 'https://iep.utm.edu/home/about/',
+      changes: 'Original demo text, visual, and quiz; encyclopedia article is further reading.',
+    },
+    pages: [
+      {
+        kicker: 'An idea from Epictetus',
+        title: 'Separate what is up to you from what is not',
+        text: ['A central Stoic practice is distinguishing your own judgments and choices from external events, other people’s actions, and outcomes you cannot fully control.'],
+        visual: 'control',
+      },
+      {
+        kicker: 'Use it without becoming passive',
+        title: 'Accepting reality does not mean abandoning action',
+        text: ['The distinction redirects effort toward your response. You can prepare carefully, act on your values, and still recognize that the result is not entirely yours to command.'],
+        bullets: ['Name the part you control', 'Choose a useful next action', 'Release the demand for a guaranteed outcome'],
+      },
+      {
+        kicker: 'Apply the idea',
+        quiz: {
+          question: 'You prepared for a presentation, but the video call fails. What is most within your control?',
+          answers: ['The platform’s servers', 'Your preparation and response to the failure', 'Every attendee’s opinion'],
+          correct: 1,
+          explanation: 'External systems and other people’s judgments are not fully controllable. Your preparation and chosen response are the practical focus.',
+        },
+      },
+    ],
+  },
+];

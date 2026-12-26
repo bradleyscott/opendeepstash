@@ -1,0 +1,32 @@
+# Project guidance
+
+## Product direction
+
+This is a personal-first, open-source learning feed. Optimize for delayed learning, transfer, user control, and portability—not watch time, clicks, streaks, or session length.
+
+The agreed starting scope is a mobile web/PWA for general lifelong learners, curated existing content, no required account or subscription, and local-only personalization. Read `docs/research.md` and `docs/decisions.md` before changing the recommendation or content architecture.
+
+Confirmed architecture: static hosted PWA with scheduled source ingestion, a separate opt-in noncommercial source lane, a pure infinite vertical stream of finite lessons, source exercises plus self-recall, text/data first with official embeds, strict fail-closed quality gates with safe auto-update, and offline text/saved lessons. No accounts, social features, always-on behavioral backend, or routine per-lesson editorial workflow.
+
+## Implementation
+
+- Keep the prototype dependency-free unless device testing or a concrete content/workflow need justifies a library.
+- Run `npm test` after changing `recommender.js`; ranking logic should remain pure and testable.
+- Run the app with `npm run dev`; there is no build step.
+- Keep vertical discovery separate from finite horizontal lessons. Never autoplay an unrelated lesson after a retrieval prompt.
+- Swipe must always have visible button and keyboard alternatives. Preserve continuous reading, reduced motion, reflow, captions/transcripts, and inactive-panel accessibility.
+- Do not send behavioral events to a server by default. Profile inspect/reset/export and data portability are core features.
+
+## Content and licensing
+
+- Application code is AGPL-3.0-or-later. Third-party lessons and assets retain their own rights.
+- Every source and asset needs an exact canonical URL, creator, license/version, transformations, and review status. Do not treat public availability, an API, or an embed as permission to rehost or adapt.
+- Keep public-domain/CC0/CC BY/CC BY-SA material in the main corpus. Isolate NC material and never mix incompatible SA/NC obligations into one derivative.
+- Do not scrape Deepstash, TikTok, commercial book summaries, or ordinary YouTube videos.
+- The personal MVP uses source-level trust and automated publication from narrow trusted-source allowlists; per-lesson human editorial review is not a product requirement.
+- Prefer deterministic/extractive transformations and source-provided assessments. Do not use generative AI to rewrite factual claims or create unverified quizzes for automatic publication.
+- Every automatically published lesson must display its source, revision, transformations, and "automatically adapted; not independently reviewed" status. Provide report/hide/source-disable controls and fail closed when rights or source quality signals are unclear.
+
+## Naming
+
+`OpenDeepstash` is a working directory name, not a cleared public brand. Use a distinct name before launch.

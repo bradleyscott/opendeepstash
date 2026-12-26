@@ -1,0 +1,502 @@
+{
+  "version": 1,
+  "checkedAt": "2026-12-26",
+  "note": "Starter source allowlist for automated, source-level-trusted ingestion. Not yet consumed by the prototype. Re-check item and asset licenses at ingestion time.",
+  "lanes": {
+    "main": "Public domain, CC0, CC BY, or compatible CC BY-SA material. Deterministic extraction and attribution permitted.",
+    "noncommercial": "Personal/noncommercial use only unless permission is obtained. Keep separate from commercial builds and incompatible share-alike adaptations.",
+    "embed": "Official player/embed only. No downloading, editing, rehosting, transcript republication, or offline caching of third-party media."
+  },
+  "sources": [
+    {
+      "id": "wikipedia",
+      "name": "Wikipedia",
+      "region": "global",
+      "lane": "main",
+      "mode": "extract-and-paginate",
+      "homepage": "https://en.wikipedia.org/",
+      "api": "https://en.wikipedia.org/w/api.php",
+      "license": "CC-BY-SA-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "termsUrl": "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#7._Licensing_of_Content",
+      "qualityGate": "Pin the revision. Prefer Featured or Good articles and fresh WikiProject assessments. Skip pages with active maintenance, reliability, neutrality, or citation-warning tags.",
+      "conditions": [
+        "Exclude non-free media and handle Commons files under each file's own license.",
+        "Attribute Wikipedia contributors, provide the permanent revision URL, link the license, and state the changes made.",
+        "License the adapted lesson under CC BY-SA 4.0 or a compatible license."
+      ],
+      "seeds": [
+        {
+          "title": "Confirmation bias",
+          "url": "https://en.wikipedia.org/wiki/Confirmation_bias",
+          "topic": "Psychology",
+          "note": "Featured article when checked"
+        },
+        {
+          "title": "Immune system",
+          "url": "https://en.wikipedia.org/wiki/Immune_system",
+          "topic": "Biology",
+          "note": "Featured article when checked"
+        },
+        {
+          "title": "Black hole",
+          "url": "https://en.wikipedia.org/wiki/Black_hole",
+          "topic": "Astronomy",
+          "note": "Featured article when checked"
+        }
+      ]
+    },
+    {
+      "id": "nasa-space-place",
+      "name": "NASA Space Place",
+      "region": "global",
+      "lane": "main",
+      "mode": "extract-and-media",
+      "homepage": "https://spaceplace.nasa.gov/",
+      "license": "PD-USGov",
+      "termsUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+      "conditions": [
+        "Use NASA-authored material only; exclude content credited to third parties.",
+        "Credit NASA and preserve specific creator, mission, or center credits.",
+        "Do not use NASA logos, insignia, or identifiers as branding or imply NASA endorsement.",
+        "Do not attribute adapted or generated material to NASA as an official release."
+      ],
+      "seeds": [
+        {
+          "title": "Why Is the Sky Blue?",
+          "url": "https://spaceplace.nasa.gov/blue-sky/en/",
+          "topic": "Physics",
+          "note": "Article and NASA-produced video; check video credits"
+        }
+      ]
+    },
+    {
+      "id": "nasa-svs",
+      "name": "NASA Scientific Visualization Studio",
+      "region": "global",
+      "lane": "main",
+      "mode": "extract-and-media",
+      "homepage": "https://science.nasa.gov/svs/",
+      "license": "PD-USGov unless otherwise noted",
+      "termsUrl": "https://science.nasa.gov/svs/svs-faq/",
+      "conditions": [
+        "Preserve item-specific credits and release date.",
+        "Exclude or strip any licensed soundtrack that is not in the public domain.",
+        "Credit NASA/GSFC and the named animator or studio."
+      ],
+      "seeds": [
+        {
+          "title": "Earth's Energy Budget Animations: Global View and Budget Breakout",
+          "url": "https://svs.gsfc.nasa.gov/10395",
+          "topic": "Earth science",
+          "note": "Check page credits and audio status"
+        }
+      ]
+    },
+    {
+      "id": "usgs",
+      "name": "U.S. Geological Survey",
+      "region": "global",
+      "lane": "main",
+      "mode": "extract-and-paginate",
+      "homepage": "https://www.usgs.gov/",
+      "license": "PD-USGov",
+      "termsUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+      "conditions": [
+        "Use USGS-authored material and verify image captions for third-party credits.",
+        "Credit USGS and any specific creator or program.",
+        "Do not imply USGS endorsement."
+      ],
+      "seeds": [
+        {
+          "title": "The Water Cycle",
+          "url": "https://www.usgs.gov/water-science-school/water-cycle",
+          "topic": "Earth science",
+          "note": "Water Science School"
+        },
+        {
+          "title": "Water Q&A: Why is water the universal solvent?",
+          "url": "https://www.usgs.gov/water-science-school/science/water-qa-why-water-universal-solvent",
+          "topic": "Chemistry",
+          "note": "Water Science School"
+        }
+      ]
+    },
+    {
+      "id": "noaa",
+      "name": "National Oceanic and Atmospheric Administration",
+      "region": "global",
+      "lane": "main",
+      "mode": "extract-with-media-restrictions",
+      "homepage": "https://www.noaa.gov/",
+      "license": "PD-USGov generally",
+      "termsUrl": "https://www.noaa.gov/office-education/outreach-communication/faq",
+      "conditions": [
+        "Use NOAA-authored text and assets only; third-party authored content is excluded.",
+        "Credit NOAA and the specific program, office, or named author.",
+        "Exclude NOAA videos unless third-party footage and music are cleared.",
+        "Do not crop or modify official NOAA Ocean Service infographics; link or embed as published.",
+        "Do not imply NOAA endorsement."
+      ],
+      "seeds": [
+        {
+          "title": "What is eutrophication?",
+          "url": "https://oceanservice.noaa.gov/facts/eutrophication.html",
+          "topic": "Ecology",
+          "note": "NOAA Ocean Service"
+        },
+        {
+          "title": "Why is the sky blue?",
+          "url": "https://www.weather.gov/fgz/SkyBlue",
+          "topic": "Physics and weather",
+          "note": "NOAA National Weather Service"
+        }
+      ]
+    },
+    {
+      "id": "ourworldindata",
+      "name": "Our World in Data",
+      "region": "global",
+      "lane": "main",
+      "mode": "embed-or-data",
+      "homepage": "https://ourworldindata.org/",
+      "license": "CC-BY-4.0 unless otherwise stated",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://ourworldindata.org/faqs",
+      "conditions": [
+        "Prefer official chart embeds or downloads for OWID-authored charts and data.",
+        "Check the underlying data provider's license for every indicator.",
+        "Do not republish edited articles without approval; article reuse requires OWID's exact byline, canonical link, and no-endorsement terms.",
+        "Credit OWID and the named authors/data providers."
+      ],
+      "seeds": [
+        {
+          "title": "CO2 and Greenhouse Gas Emissions",
+          "url": "https://ourworldindata.org/co2-and-greenhouse-gas-emissions",
+          "topic": "Climate and data",
+          "note": "Use as chart embed, data, or unmodified compliant excerpt; not automatic article repagination"
+        }
+      ]
+    },
+    {
+      "id": "project-gutenberg",
+      "name": "Project Gutenberg",
+      "region": "global",
+      "lane": "main",
+      "mode": "extract-and-paginate",
+      "homepage": "https://www.gutenberg.org/",
+      "license": "Public domain in the US per ebook",
+      "termsUrl": "https://www.gutenberg.org/policy/permission.html",
+      "conditions": [
+        "Check the exact ebook header and bibliographic copyright status.",
+        "Follow Project Gutenberg trademark and boilerplate rules before adapting an underlying public-domain text.",
+        "Exclude modern introductions, translations, annotations, cover art, and audiobooks unless separately cleared."
+      ],
+      "seeds": [
+        {
+          "title": "The Federalist Papers",
+          "url": "https://www.gutenberg.org/ebooks/1404",
+          "topic": "History and civics",
+          "note": "Verify the specific ebook edition and header"
+        }
+      ]
+    },
+    {
+      "id": "stats-nz",
+      "name": "Stats NZ Tatauranga Aotearoa",
+      "region": "new-zealand",
+      "lane": "main",
+      "mode": "data-card-and-paginate",
+      "homepage": "https://www.stats.govt.nz/",
+      "api": "https://portal.apis.stats.govt.nz/",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://www.stats.govt.nz/about-us/copyright",
+      "apiTermsUrl": "https://portal.apis.stats.govt.nz/terms",
+      "conditions": [
+        "Exclude photos, graphics, logos, and specifically copyrighted material.",
+        "Attribute Stats NZ in words, not via its logo, and state the data period.",
+        "For adapted data or collections include the adapted-work attribution statement.",
+        "API access requires a subscription key; keep the key server-side."
+      ],
+      "seeds": [
+        {
+          "title": "Aotearoa Data Explorer API",
+          "url": "https://portal.apis.stats.govt.nz/",
+          "topic": "New Zealand data",
+          "note": "Use to build NZ population, economy, society, and environment data cards"
+        }
+      ]
+    },
+    {
+      "id": "doc-nz",
+      "name": "Department of Conservation Te Papa Atawhai",
+      "region": "new-zealand",
+      "lane": "main",
+      "mode": "extract-and-media",
+      "homepage": "https://www.doc.govt.nz/",
+      "api": "https://api.doc.govt.nz/",
+      "license": "CC-BY-4.0 unless otherwise indicated",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://www.doc.govt.nz/footer-links/copyright",
+      "conditions": [
+        "Check each image caption: use DOC-credited images and compatible Creative Commons images; exclude third-party copyright.",
+        "Credit the Department of Conservation and the photographer when named.",
+        "Use DOC API keys server-side and respect usage limits.",
+        "Do not present live track or hazard information as a guarantee of safety."
+      ],
+      "seeds": [
+        {
+          "title": "Kiwi",
+          "url": "https://www.doc.govt.nz/nature/native-animals/birds/birds-a-z/kiwi/",
+          "topic": "New Zealand conservation",
+          "note": "Check images and any specific rights notes"
+        }
+      ]
+    },
+    {
+      "id": "niwa",
+      "name": "NIWA / Earth Sciences New Zealand",
+      "region": "new-zealand",
+      "lane": "main",
+      "mode": "extract-text-only",
+      "homepage": "https://niwa.co.nz/",
+      "license": "CC-BY-4.0 unless otherwise indicated",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://niwa.co.nz/about-niwa/terms",
+      "conditions": [
+        "Use site text only in the initial pipeline.",
+        "Exclude photo galleries (commonly CC BY-NC-ND), charts, posters, and separately indicated material.",
+        "Credit NIWA and do not imply endorsement."
+      ],
+      "seeds": []
+    },
+    {
+      "id": "mfe-environmental-reporting",
+      "name": "Ministry for the Environment — environmental reporting",
+      "region": "new-zealand",
+      "lane": "main",
+      "mode": "extract-and-paginate",
+      "homepage": "https://environment.govt.nz/",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://environment.govt.nz/about-this-site/copyright",
+      "conditions": [
+        "Exclude photographs and logos.",
+        "Credit the Ministry, Stats NZ, and named data providers as required by the specific report.",
+        "Preserve the original publication date and reference number.",
+        "The Ministry is now part of MCERT (Ministry for Cities, Environment, Regions and Transport); note the transition without silently changing historical attribution."
+      ],
+      "seeds": [
+        {
+          "title": "Our Marine Environment 2025",
+          "url": "https://environment.govt.nz/publications/our-marine-environment-2025/",
+          "topic": "New Zealand oceans and climate",
+          "note": "Joint report with Stats NZ"
+        }
+      ]
+    },
+    {
+      "id": "linz",
+      "name": "Toitū Te Whenua Land Information New Zealand",
+      "region": "new-zealand",
+      "lane": "main",
+      "mode": "data-and-map",
+      "homepage": "https://www.linz.govt.nz/",
+      "dataService": "https://data.linz.govt.nz/",
+      "license": "CC-BY-4.0 for most LINZ Data Service data",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-linz-data",
+      "conditions": [
+        "Use standard vector data and map tile layers that carry the standard CC BY 4.0 terms.",
+        "Include the required LINZ Data Service attribution and CC BY 4.0 note.",
+        "Exclude aerial imagery, elevation, National Imagery, property, and personal layers without reviewing their separate attribution/license terms."
+      ],
+      "seeds": []
+    },
+    {
+      "id": "geonet",
+      "name": "GeoNet",
+      "region": "new-zealand",
+      "lane": "main",
+      "mode": "data-and-paginate",
+      "homepage": "https://www.geonet.org.nz/",
+      "license": "CC-BY-3.0-NZ",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/nz/",
+      "termsUrl": "https://www.geonet.org.nz/policy",
+      "conditions": [
+        "Attribute GeoNet and its sponsors, and use dataset DOI/citation instructions from the Data Policy.",
+        "Do not present live feeds as official warnings or safety instructions; include timestamp and link official hazard authorities.",
+        "Prefer stable explainers and historical datasets over volatile live values for lessons."
+      ],
+      "seeds": [
+        {
+          "title": "GeoNet earthquakes, volcanoes, and geohazards",
+          "url": "https://www.geonet.org.nz/",
+          "topic": "New Zealand geohazards",
+          "note": "Use data policy and DOIs for datasets; snapshot live values with timestamps"
+        }
+      ]
+    },
+    {
+      "id": "education-counts",
+      "name": "Education Counts / Ministry of Education",
+      "region": "new-zealand",
+      "lane": "main",
+      "mode": "data-card-and-paginate",
+      "homepage": "https://www.educationcounts.govt.nz/",
+      "license": "CC-BY-4.0 for Ministry-owned content",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://www.educationcounts.govt.nz/site-info/privacy",
+      "conditions": [
+        "Exclude third-party copyright, photos, logos, and specifically marked material.",
+        "Attribute the Ministry of Education in words, not via its logo.",
+        "Preserve report dates and data-collection periods."
+      ],
+      "seeds": []
+    },
+    {
+      "id": "te-ara",
+      "name": "Te Ara - The Encyclopedia of New Zealand",
+      "region": "new-zealand",
+      "lane": "noncommercial",
+      "mode": "extract-and-paginate",
+      "homepage": "https://teara.govt.nz/",
+      "license": "CC-BY-NC-3.0-NZ (item-level; some pages reference 4.0)",
+      "licenseUrl": "https://creativecommons.org/licenses/by-nc/3.0/nz/",
+      "termsUrl": "https://teara.govt.nz/copyright",
+      "conditions": [
+        "Use noncommercially in a separate noncommercial lane unless permission is obtained.",
+        "Attribute Te Ara and Manatū Taonga Ministry for Culture and Heritage and include publication date and URL.",
+        "Check every image/media item for its specific license or third-party rights.",
+        "Do not merge with commercially reusable BY-SA material into one derivative."
+      ],
+      "seeds": [
+        {
+          "title": "Kiwi",
+          "url": "https://teara.govt.nz/en/kiwi",
+          "topic": "New Zealand natural history and culture",
+          "note": "Record the exact license shown on the item page"
+        }
+      ]
+    },
+    {
+      "id": "nzhistory",
+      "name": "NZHistory / Manatū Taonga Ministry for Culture and Heritage",
+      "region": "new-zealand",
+      "lane": "noncommercial",
+      "mode": "extract-and-paginate",
+      "homepage": "https://nzhistory.govt.nz/",
+      "license": "CC-BY-NC-3.0-NZ for text and podcasts unless otherwise stated",
+      "licenseUrl": "https://creativecommons.org/licenses/by-nc/3.0/nz/",
+      "termsUrl": "https://www.nzhistory.govt.nz/copyright",
+      "conditions": [
+        "Use noncommercially unless permission is obtained.",
+        "Attribute Manatū Taonga and include the publication date; follow the site attribution wording.",
+        "Exclude third-party images, audio, and other media unless individually cleared.",
+        "Do not merge with commercially reusable BY-SA material into one derivative."
+      ],
+      "seeds": [
+        {
+          "title": "The Treaty in brief",
+          "url": "https://nzhistory.govt.nz/politics/treaty/the-treaty-in-brief",
+          "topic": "New Zealand history",
+          "note": "Check images and specific rights notes"
+        }
+      ]
+    },
+    {
+      "id": "openstax",
+      "name": "OpenStax",
+      "region": "global",
+      "lane": "noncommercial",
+      "mode": "extract-and-paginate",
+      "homepage": "https://openstax.org/",
+      "license": "CC-BY-NC-SA-4.0 generally for new/updated titles; verify exact edition",
+      "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "termsUrl": "https://openstax.org/blog/openstax-licensing",
+      "conditions": [
+        "Pin a specific edition and record the license on that edition.",
+        "Preserve required OpenStax notices on digital page views where applicable.",
+        "Keep NC-SA material in the noncommercial lane; do not mix obligations with a commercial BY-SA derivative.",
+        "Older pinned CC BY 4.0 editions may be eligible for the main lane only after verification."
+      ],
+      "seeds": []
+    },
+    {
+      "id": "mit-ocw",
+      "name": "MIT OpenCourseWare",
+      "region": "global",
+      "lane": "noncommercial",
+      "mode": "extract-and-paginate",
+      "homepage": "https://ocw.mit.edu/",
+      "license": "CC-BY-NC-SA-4.0 generally",
+      "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "termsUrl": "https://ocw.mit.edu/pages/privacy-and-terms-of-use/",
+      "conditions": [
+        "Use noncommercially unless permission is obtained.",
+        "Preserve Courtesy of notices and other third-party credits.",
+        "Do not imply MIT endorsement and do not mix with commercially reusable BY-SA adaptations."
+      ],
+      "seeds": []
+    },
+    {
+      "id": "phet",
+      "name": "PhET Interactive Simulations",
+      "region": "global",
+      "lane": "embed",
+      "mode": "official-embed",
+      "homepage": "https://phet.colorado.edu/",
+      "license": "CC-BY-NC-4.0 for current regular HTML simulations",
+      "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "termsUrl": "https://phet.colorado.edu/en/licensing",
+      "conditions": [
+        "Use the official embed and keep the PhET attribution/logo as required.",
+        "Noncommercial use only for the regular simulation files.",
+        "Do not rehost or modify simulations without separately reviewing source-code and content licenses."
+      ],
+      "seeds": [
+        {
+          "title": "Wave Interference",
+          "url": "https://phet.colorado.edu/en/simulations/wave-interference",
+          "topic": "Physics",
+          "note": "Official embed only initially"
+        }
+      ]
+    },
+    {
+      "id": "trusted-youtube",
+      "name": "Trusted educational channels on YouTube",
+      "region": "global",
+      "lane": "embed",
+      "mode": "official-embed",
+      "homepage": "https://www.youtube.com/",
+      "license": "Platform terms; not an open license",
+      "termsUrl": "https://developers.google.com/youtube/terms/developer-policies",
+      "conditions": [
+        "Maintain a channel allowlist (for example TED-Ed, NASA, 3Blue1Brown, Crash Course, Kurzgesagt, Veritasium, Khan Academy, RNZ, official NZ agencies).",
+        "Discover metadata with the YouTube Data API and store only the video ID and needed metadata.",
+        "Play through the official embedded player and link the canonical video URL.",
+        "Never download, clip, reupload, cache offline, or republish transcripts unless the creator grants a separate license."
+      ],
+      "seeds": []
+    },
+    {
+      "id": "tepapa-metadata",
+      "name": "Museum of New Zealand Te Papa Tongarewa - Collections API metadata",
+      "region": "new-zealand",
+      "lane": "embed",
+      "mode": "metadata-link-only",
+      "homepage": "https://collections.tepapa.govt.nz/",
+      "license": "CC-BY-4.0 for collection metadata; images vary",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://www.tepapa.govt.nz/about/collections/all-te-papa-websites/copyright-and-terms-use",
+      "conditions": [
+        "Use only metadata for discovery cards and source links; credit Te Papa as preferred.",
+        "Most collection images are CC BY-NC-ND or No Known Copyright Restrictions; click through unless the item-specific reuse statement is compatible.",
+        "Respect cultural sensitivities and any source-specific care notices."
+      ],
+      "seeds": []
+    }
+  ]
+}

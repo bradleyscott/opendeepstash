@@ -1,0 +1,19 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Generated source/catalog artifacts; third-party content is not committed by default
+catalog/
+.cache/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+
+# Test and coverage output
+coverage/
+
+# OpenChamber and OS files
+.openchamber/
+.DS_Store

@@ -1,0 +1,17 @@
+{
+  "name": "OpenDeepstash prototype",
+  "short_name": "OpenLearn",
+  "description": "A learning-first, open educational feed.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f2ec",
+  "theme_color": "#f4f2ec",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
