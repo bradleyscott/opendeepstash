@@ -16,7 +16,7 @@
       "experimentalTriggers": [
         {
           "type": "queue/v2beta",
-          "topic": "content-replenish"
+          "topic": "content-replenish-v2"
         }
       ]
     }

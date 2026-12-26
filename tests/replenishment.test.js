@@ -6,6 +6,7 @@ import {
   parseReplenishRequest,
   ReplenishRequestError,
   runReplenishmentJob,
+  STATE_KEYS,
 } from '../src/replenishment/service.js';
 import { MemoryIngestionStateStore } from '../src/state/memory-store.js';
 
@@ -45,7 +46,7 @@ test('enqueues one refill, then deduplicates during cooldown', async () => {
 
 test('reports an active worker and releases the dispatch lock after enqueue failure', async () => {
   const activeStore = new MemoryIngestionStateStore();
-  await activeStore.set('content:refill:active', { jobId: 'job-1' });
+  await activeStore.set(STATE_KEYS.active, { jobId: 'job-1' });
   const activeService = createReplenishService({ stateStore: activeStore, enqueue: async () => 'nope' });
   assert.deepEqual(await activeService.requestRefill({}), { status: 200, queued: false, reason: 'active' });
 
@@ -73,7 +74,7 @@ test('worker lock prevents overlap and isolates adapter failures', async () => {
     randomId: () => 'job-1',
     adapters: [
       async function goodAdapter({ stateStore: activeStore }) {
-        sawActive = Boolean(await activeStore.get('content:refill:active'));
+        sawActive = Boolean(await activeStore.get(STATE_KEYS.active));
         return { published: [{ id: 'one' }, { id: 'two' }], skipped: [] };
       },
       async function badAdapter() {
@@ -85,8 +86,8 @@ test('worker lock prevents overlap and isolates adapter failures', async () => {
   assert.equal(summary.publishedCount, 2);
   assert.equal(summary.results.length, 2);
   assert.equal(summary.results[1].error, 'source unavailable');
-  assert.equal(await stateStore.get('content:refill:active'), null);
-  assert.deepEqual(await stateStore.get('content:refill:last-run'), summary);
+  assert.equal(await stateStore.get(STATE_KEYS.active), null);
+  assert.deepEqual(await stateStore.get(STATE_KEYS.lastRun), summary);
 });
 
 test('replenish endpoint returns JSON status and rejects invalid input', async () => {

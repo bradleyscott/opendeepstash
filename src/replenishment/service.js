@@ -1,4 +1,11 @@
-export const REPLENISH_TOPIC = 'content-replenish';
+export const REPLENISH_TOPIC = 'content-replenish-v2';
+export const STATE_KEYS = {
+  active: 'content:v2:refill-active',
+  dispatch: 'content:v2:refill-dispatch',
+  lastRequested: 'content:v2:refill-last-requested',
+  lastRun: 'content:v2:refill-last-run',
+  lock: 'content:v2:ingest-lock',
+};
 const ALLOWED_FIELDS = new Set(['requestedCount', 'reason']);
 
 export class ReplenishRequestError extends Error {
@@ -43,11 +50,11 @@ export function createReplenishService({
   return {
     async requestRefill(input) {
       const request = parseReplenishRequest(input);
-      if (await stateStore.get('content:refill:active')) {
+      if (await stateStore.get(STATE_KEYS.active)) {
         return { status: 200, queued: false, reason: 'active' };
       }
 
-      const dispatchToken = await stateStore.acquireLock('content:refill:dispatch', { ttlSeconds: cooldownSeconds });
+      const dispatchToken = await stateStore.acquireLock(STATE_KEYS.dispatch, { ttlSeconds: cooldownSeconds });
       if (!dispatchToken) {
         return { status: 200, queued: false, reason: 'cooldown' };
       }
@@ -59,11 +66,11 @@ export function createReplenishService({
         requestedAt: new Date(now()).toISOString(),
       };
       try {
-        await stateStore.set('content:refill:last-requested', payload, { ttlSeconds: Math.max(cooldownSeconds * 4, 3600) });
+        await stateStore.set(STATE_KEYS.lastRequested, payload, { ttlSeconds: Math.max(cooldownSeconds * 4, 3600) });
         const messageId = await enqueue(payload, { idempotencyKey: `refill-${requestId}` });
         return { status: 202, queued: true, requestId, messageId };
       } catch (error) {
-        await stateStore.releaseLock('content:refill:dispatch', dispatchToken);
+        await stateStore.releaseLock(STATE_KEYS.dispatch, dispatchToken);
         throw error;
       }
     },
@@ -82,13 +89,13 @@ export async function runReplenishmentJob({
   if (!stateStore || !catalogRepository || !Array.isArray(adapters)) {
     throw new Error('stateStore, catalogRepository, and adapters are required');
   }
-  const lockToken = await stateStore.acquireLock('content:ingest:lock', { ttlSeconds: lockTtlSeconds });
+  const lockToken = await stateStore.acquireLock(STATE_KEYS.lock, { ttlSeconds: lockTtlSeconds });
   if (!lockToken) return { skipped: true, reason: 'lock-held' };
 
   const jobId = randomId();
   const startedAt = new Date(now()).toISOString();
   try {
-    await stateStore.set('content:refill:active', { jobId, startedAt }, { ttlSeconds: lockTtlSeconds });
+    await stateStore.set(STATE_KEYS.active, { jobId, startedAt }, { ttlSeconds: lockTtlSeconds });
     const results = [];
     let publishedCount = 0;
     for (let index = 0; index < adapters.length; index += 1) {
@@ -110,10 +117,10 @@ export async function runReplenishmentJob({
       publishedCount,
       results,
     };
-    await stateStore.set('content:refill:last-run', summary);
+    await stateStore.set(STATE_KEYS.lastRun, summary);
     return summary;
   } finally {
-    await stateStore.delete('content:refill:active');
-    await stateStore.releaseLock('content:ingest:lock', lockToken);
+    await stateStore.delete(STATE_KEYS.active);
+    await stateStore.releaseLock(STATE_KEYS.lock, lockToken);
   }
 }
