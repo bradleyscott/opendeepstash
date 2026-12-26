@@ -14,6 +14,7 @@ Current deployment: Vercel project `opendeepstash`, production URL <https://open
 ## Implementation
 
 - Keep the prototype dependency-free unless device testing or a concrete content/workflow need justifies a library.
+- Keep generated-artifact ignore patterns root-anchored in both `.gitignore` and `.vercelignore` (for example `/catalog/`). A bare `catalog/` pattern also excludes source code under `src/catalog/` from Vercel web and Function bundles.
 - Run `npm test` after changing `recommender.js`; ranking logic should remain pure and testable.
 - Run the app with `npm run dev`; there is no build step.
 - Keep vertical discovery separate from finite horizontal lessons. Never autoplay an unrelated lesson after a retrieval prompt.
