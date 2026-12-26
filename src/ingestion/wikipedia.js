@@ -6,7 +6,7 @@ import { FileIngestionStateStore } from '../state/file-store.js';
 import { fetchJson } from './http.js';
 
 const API_URL = 'https://en.wikipedia.org/w/api.php';
-export const PRESENTATION_VERSION = 4;
+export const PRESENTATION_VERSION = 5;
 export const DEFAULT_WIKIPEDIA_DISCOVERY = [
   { category: 'Category:FA-Class physics articles', namespace: 1, topic: 'Physics' },
   { category: 'Category:FA-Class Biology articles', namespace: 1, topic: 'Biology' },
@@ -164,7 +164,7 @@ export async function ingestWikipedia({
 
   const published = [];
   const retrievedAt = new Date().toISOString();
-  const images = await fetchLeadImageAssets(pending.map((entry) => entry.page), { cacheDir, ...fetchOptions });
+  const imageSets = await fetchWikipediaImageSets(pending.map((entry) => entry.page), { cacheDir, ...fetchOptions });
   for (const { page, candidate, quality } of pending) {
     try {
       const lesson = buildWikipediaLesson(
@@ -172,7 +172,7 @@ export async function ingestWikipedia({
         { topic: candidate.topic },
         quality,
         retrievedAt,
-        images.get(String(page.pageid)) || null,
+        imageSets.get(String(page.pageid)) || null,
       );
       published.push(lesson);
       publishedIds.add(String(page.pageid));
@@ -259,27 +259,82 @@ export async function fetchWikipediaPage(title, options = {}) {
   return page;
 }
 
-export async function fetchLeadImageAssets(pages, options = {}) {
-  const assets = new Map();
-  const wanted = pages
-    .filter((page) => page?.pageimage)
-    .map((page) => ({
-      pageId: String(page.pageid),
-      pageTitle: page.title,
-      fileName: page.pageimage,
-      key: normalizeFileKey(page.pageimage),
-    }));
-  if (!wanted.length) return assets;
+export async function fetchWikipediaImageSets(pages, options = {}) {
+  const sets = new Map();
+  const pageEntries = pages.filter(Boolean);
+  if (!pageEntries.length) return sets;
 
-  const byKey = new Map();
-  for (const item of wanted) {
-    if (!byKey.has(item.key)) byKey.set(item.key, []);
-    byKey.get(item.key).push(item);
+  const pageSelections = await mapWithConcurrency(pageEntries, 3, async (page) => {
+    const selectedSections = selectImageSections(page.extract);
+    let items = [];
+    try {
+      items = await fetchPageMediaItems(page.title, options);
+    } catch {
+      items = [];
+    }
+    const chosen = new Map();
+    for (const item of items) {
+      if (!item || item.type !== 'image' || typeof item.title !== 'string' || !/^File:/i.test(item.title)) continue;
+      if (item.showInGallery === false && !item.leadImage) continue;
+      const sectionId = Number.parseInt(item.section_id, 10);
+      if (!Number.isInteger(sectionId) || !selectedSections.has(sectionId)) continue;
+      const current = chosen.get(sectionId);
+      if (!current || (sectionId === 0 && item.leadImage && !current.leadImage)) {
+        chosen.set(sectionId, item);
+      }
+    }
+    if (!chosen.has(0) && page.pageimage) {
+      chosen.set(0, { title: `File:${page.pageimage}`, caption: null, leadImage: true });
+    }
+    return { page, chosen };
+  });
+
+  const uniqueTitles = new Map();
+  for (const { chosen } of pageSelections) {
+    for (const item of chosen.values()) {
+      uniqueTitles.set(normalizeFileKey(item.title), item.title);
+    }
   }
+  const assets = await fetchImageAssets([...uniqueTitles.values()], options);
 
-  const uniqueNames = [...new Set(wanted.map((item) => item.fileName))];
-  for (let offset = 0; offset < uniqueNames.length; offset += 10) {
-    const names = uniqueNames.slice(offset, offset + 10);
+  for (const { page, chosen } of pageSelections) {
+    const set = new Map();
+    for (const [sectionId, item] of chosen) {
+      const asset = assets.get(normalizeFileKey(item.title));
+      if (!asset) continue;
+      const caption = itemCaption(item);
+      set.set(sectionId, {
+        ...asset,
+        alt: caption || asset.alt || `Illustration for ${page.title}`,
+      });
+    }
+    if (set.size) sets.set(String(page.pageid), set);
+  }
+  return sets;
+}
+
+function selectImageSections(extract) {
+  const sections = parseWikipediaSections(extract)
+    .filter((section) => !EXCLUDED_SECTIONS.has(section.title.toLowerCase()));
+  return new Set(selectSections(sections).map((section) => section.index));
+}
+
+async function fetchPageMediaItems(title, options) {
+  const url = `https://en.wikipedia.org/api/rest_v1/page/media-list/${encodeURIComponent(String(title).replaceAll(' ', '_'))}`;
+  const data = await fetchJson(url, options);
+  return Array.isArray(data?.items) ? data.items : [];
+}
+
+function itemCaption(item) {
+  const value = item?.caption?.text ?? item?.caption?.html ?? '';
+  return truncateText(stripHtml(value), 160);
+}
+
+async function fetchImageAssets(fileTitles, options = {}) {
+  const assets = new Map();
+  const unique = [...new Map(fileTitles.map((title) => [normalizeFileKey(title), title])).values()];
+  for (let offset = 0; offset < unique.length; offset += 20) {
+    const names = unique.slice(offset, offset + 20);
     const url = new URL(API_URL);
     url.search = new URLSearchParams({
       action: 'query',
@@ -288,7 +343,7 @@ export async function fetchLeadImageAssets(pages, options = {}) {
       prop: 'imageinfo',
       iiprop: 'url|extmetadata',
       iiurlwidth: '960',
-      titles: names.map((name) => `File:${name}`).join('|'),
+      titles: names.map((name) => (String(name).startsWith('File:') ? name : `File:${name}`)).join('|'),
     }).toString();
     let data;
     try {
@@ -298,16 +353,24 @@ export async function fetchLeadImageAssets(pages, options = {}) {
     }
     for (const imagePage of data.query?.pages || []) {
       const asset = buildImageAsset(imagePage);
-      if (!asset) continue;
-      for (const item of byKey.get(normalizeFileKey(imagePage.title)) || []) {
-        assets.set(item.pageId, {
-          ...asset,
-          alt: asset.alt || `Illustration for ${item.pageTitle}`,
-        });
-      }
+      if (asset) assets.set(normalizeFileKey(imagePage.title), asset);
     }
   }
   return assets;
+}
+
+async function mapWithConcurrency(items, concurrency, worker) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  async function run() {
+    while (nextIndex < items.length) {
+      const current = nextIndex;
+      nextIndex += 1;
+      results[current] = await worker(items[current], current);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => run()));
+  return results;
 }
 
 export function buildImageAsset(imagePage) {
@@ -403,7 +466,7 @@ export function evaluateWikipediaQuality(page) {
   return { skipReason: 'Not a Featured or Good article' };
 }
 
-export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date().toISOString(), image = null) {
+export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date().toISOString(), images = null) {
   const revision = page.revisions?.[0];
   if (!revision?.revid) throw new Error(`Missing revision ID for ${page.title}`);
 
@@ -415,6 +478,8 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
   for (const section of selected) {
     const card = buildConciseCard(section, page.title, pages.length);
     if (!card) continue;
+    const image = images && typeof images.get === 'function' ? images.get(section.index) : null;
+    if (image) card.image = { ...image, alt: image.alt || `Illustration for ${page.title}` };
     pages.push(card);
     if (pages.length >= MAX_IDEA_CARDS) break;
   }
@@ -422,10 +487,7 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
   pages.forEach((card, index) => {
     card.kicker = index === 0 ? 'Overview' : `Idea ${index + 1} of ${pages.length}`;
   });
-  const asset = image
-    ? { ...image, alt: image.alt || `Illustration for ${page.title}` }
-    : null;
-  if (asset) pages[0].image = asset;
+  const attachedImages = pages.map((card) => card.image).filter(Boolean);
 
   const recallText = pages[0].lead || firstSubstantiveParagraph(selected);
   const recallItems = buildRecallItems(pages, { lessonTitle: page.title });
@@ -441,7 +503,9 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
   });
 
   const revisionUrl = `https://en.wikipedia.org/w/index.php?title=${encodeURIComponent(page.title)}&oldid=${revision.revid}`;
-  const imageNote = asset ? ' The lead image is shown remotely from Wikimedia Commons with its own credit and license.' : '';
+  const imageNote = attachedImages.length
+    ? ` The ${attachedImages.length === 1 ? 'source image is' : `${attachedImages.length} source images are`} shown remotely from Wikimedia Commons with their own credits and licenses.`
+    : '';
   const changes = `Automatically reduced to short source-sentence cards with section headings; wording is unchanged and sentences may be excerpted from longer sections. Recall removes key terms from unchanged source sentences.${imageNote} Not independently reviewed.`;
 
   return {
@@ -475,13 +539,13 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
       presentationVersion: PRESENTATION_VERSION,
       qualityClass: quality.label,
       contentHash: `sha256:${createHash('sha256').update(page.extract).digest('hex')}`,
-      ...(asset ? { assets: [asset] } : {}),
+      ...(attachedImages.length ? { assets: attachedImages } : {}),
       transformations: [
         'Retrieved plaintext with wiki section headings from the MediaWiki API',
         'Selected up to four short ideas from the introduction and early substantive sections',
         'Kept one lead sentence and at most one short supporting sentence per card without changing wording',
         'Blanked key terms in up to two unchanged source sentences for deterministic self-recall',
-        ...(asset ? ['Attached the article lead image from Wikimedia Commons with creator, license, and source metadata'] : []),
+        ...(attachedImages.length ? [`Attached ${attachedImages.length} section image${attachedImages.length === 1 ? '' : 's'} from Wikimedia Commons with creator, license, and source metadata`] : []),
       ],
     },
     pages,
@@ -715,7 +779,7 @@ export function parseWikipediaSections(extract) {
     }
   }
   pushSection(sections, current);
-  return sections;
+  return sections.map((section, index) => ({ ...section, index }));
 }
 
 export function chunkParagraphs(paragraphs, maxCharacters = 1200) {

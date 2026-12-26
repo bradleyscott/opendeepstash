@@ -57,19 +57,21 @@ test('builds an extractive lesson with concise one-idea cards and provenance', (
     transformations: ['Displayed as a remote thumbnail without modification'],
     reviewStatus: 'auto-published',
   };
+  const secondImage = { ...image, url: 'https://thumb.wikimedia.org/test-2.jpg', alt: 'A second diagram' };
   const lesson = buildWikipediaLesson(
     page(),
     { topic: 'Psychology' },
     { label: 'Featured article', score: 0.98 },
     '2026-12-26T00:00:00.000Z',
-    image,
+    new Map([[0, image], [1, secondImage]]),
   );
   assert.equal(lesson.id, 'wikipedia-59160');
   assert.equal(lesson.pages[0].image.credit, 'Example Author');
   assert.equal(lesson.pages[0].image.license, 'CC BY-SA 4.0');
-  assert.deepEqual(lesson.provenance.assets, [lesson.pages[0].image]);
-  assert.equal(lesson.contentVersion, '123456-v4');
-  assert.equal(lesson.provenance.presentationVersion, 4);
+  assert.equal(lesson.pages[1].image.alt, 'A second diagram');
+  assert.deepEqual(lesson.provenance.assets, [lesson.pages[0].image, lesson.pages[1].image]);
+  assert.equal(lesson.contentVersion, '123456-v5');
+  assert.equal(lesson.provenance.presentationVersion, 5);
   assert.equal(lesson.pages[0].kicker, 'Overview');
   assert.equal(lesson.source.revisionUrl, 'https://en.wikipedia.org/w/index.php?title=Confirmation%20bias&oldid=123456');
   assert.equal(lesson.provenance.qualityClass, 'Featured article');

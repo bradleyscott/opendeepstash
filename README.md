@@ -58,7 +58,7 @@ The queue consumer and endpoint service logic are tested with in-memory and fake
 - Local personalization from topic choices, saves, “more/less,” completion, bounded dwell time, skips, quiz/recall results, and self-rated recall confidence.
 - Progressive generated-catalog loading in ranked batches when the learner gets close to the end, with catalog-index refresh for newly appended shards and low-water replenishment requests.
 - Concise source cards: up to four key-idea pages per lesson, each with a lead sentence and at most one short supporting sentence; full text remains available through continuous reading and the source link.
-- Wikipedia lead images when Wikimedia Commons reports a reusable license and creator, shown with credit, license, and file-page links.
+- Wikipedia lead and section images when Wikimedia Commons reports a reusable license and creator, shown with credit, license, and file-page links.
 - Fill-in-the-gap self-recall cut deterministically from unchanged lesson sentences, followed by Again / Almost / Got it ratings.
 - Data-table pages for data-oriented sources.
 - Topic diversity penalties and an adjustable exploration setting.

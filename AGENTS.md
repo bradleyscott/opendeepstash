@@ -28,7 +28,7 @@ Current deployment: Vercel project `opendeepstash`, production URL <https://open
 
 - Application code is AGPL-3.0-or-later. Third-party lessons and assets retain their own rights.
 - Every source and asset needs an exact canonical URL, creator, license/version, transformations, and review status. Do not treat public availability, an API, or an embed as permission to rehost or adapt.
-- Wikipedia lead images are optional extras: attach one only when Wikimedia Commons metadata gives a reusable license (CC0, public domain, CC BY, or CC BY-SA), a named creator, and a license link (the Commons file page for public-domain works without a license deed). Show the image remotely with its credit, license link, and Commons file page; fail closed on NC, ND, non-free, or missing metadata.
+- Wikipedia lead and section images are optional extras: attach an image to a card only when Wikimedia Commons metadata gives a reusable license (CC0, public domain, CC BY, or CC BY-SA), a named creator, and a license link (the Commons file page for public-domain works without a license deed). Show each image remotely with its credit, license link, and Commons file page; fail closed on NC, ND, non-free, or missing metadata.
 - Keep public-domain/CC0/CC BY/CC BY-SA material in the main corpus. Isolate NC material and never mix incompatible SA/NC obligations into one derivative.
 - Do not scrape Deepstash, TikTok, commercial book summaries, or ordinary YouTube videos.
 - The personal MVP uses source-level trust and automated publication from narrow trusted-source allowlists; per-lesson human editorial review is not a product requirement.

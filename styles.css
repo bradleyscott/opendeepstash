@@ -87,9 +87,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .page-motif { position: absolute; z-index: 0; top: clamp(18px, 3.4vh, 34px); right: clamp(18px, 4vw, 42px); width: clamp(88px, 16vw, 132px); color: var(--lesson-accent); opacity: .1; pointer-events: none; }
 .page-motif svg { display: block; width: 100%; height: auto; }
 .page-body { position: relative; z-index: 1; flex: 1; width: 100%; display: flex; flex-direction: column; align-items: flex-start; justify-content: safe center; gap: 14px; }
-.page-image { width: 100%; max-width: 590px; margin: 0; display: flex; flex-direction: column; gap: 4px; }
-.page-image img { display: block; width: 100%; height: clamp(130px, 19vh, 200px); object-fit: contain; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--lesson-accent) 16%, var(--line)); background: color-mix(in srgb, var(--lesson-soft) 42%, white); }
-.page-image figcaption { padding: 0 2px; color: var(--muted); font-size: .61rem; line-height: 1.35; }
+.page-image { width: 100%; max-width: 590px; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.page-image img { display: block; width: auto; max-width: 100%; height: clamp(140px, 20vh, 220px); object-fit: contain; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--lesson-accent) 16%, var(--line)); background: color-mix(in srgb, var(--lesson-soft) 42%, white); }
+.page-image figcaption { padding: 0 2px; color: var(--muted); font-size: .65rem; line-height: 1.35; text-align: center; }
 .page-image a { color: inherit; text-decoration: none; }
 .page-image a:hover { text-decoration: underline; }
 .page-kicker, .eyebrow { margin: 0; color: var(--lesson-accent, var(--accent)); text-transform: uppercase; letter-spacing: .13em; font-size: .7rem; font-weight: 780; }

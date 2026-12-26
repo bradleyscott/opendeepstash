@@ -247,7 +247,7 @@ function renderPage(page, lesson, index) {
 
   const ideaCount = ideaCountFor(lesson);
   const isIdeaCard = Boolean(page.lead) && !page.recall && !page.quiz;
-  if (isIdeaCard) {
+  if (isIdeaCard && !page.image) {
     const motif = document.createElement('div');
     motif.className = 'page-motif';
     motif.setAttribute('aria-hidden', 'true');
