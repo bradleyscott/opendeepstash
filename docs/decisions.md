@@ -22,7 +22,7 @@
 | Decision | Confirmed choice | Architectural consequence |
 |---|---|---|
 | Commercial/licensing direction | **Noncommercial + separate NZ NC lane** | Main lane remains public-domain/CC0/CC BY/compatible BY-SA. Te Ara, NZHistory, OpenStax, MIT OCW, and similar content stays in a separate noncommercial lane. Never mix incompatible license obligations into one derivative. |
-| Ingestion and hosting | **Static PWA + scheduled ingestion** | A scheduled worker builds a large versioned catalog in advance. The hosted PWA progressively fetches catalog batches. Learner events and ranking stay local. No always-on recommendation or behavioral backend. |
+| Ingestion and hosting | **Consumption-triggered replenishment + optional prewarm** | The PWA watches its unseen lesson buffer. Near a low-water mark it requests another batch from a minimal, profile-free content service. Before serving, the service checks the ready reservoir and enqueues new source discovery/building when it falls below target. A scheduled prewarm is optional, not the primary trigger. Strict static hosting without any compute cannot trigger dynamic replenishment. Learner events and ranking remain local; there is no behavioral backend. |
 | Feed/session structure | **Pure infinite feed** | The vertical stream continues indefinitely. Individual lessons remain finite. Review/recall cards may appear in the stream, but there are no forced session goals, daily editions, or required stopping points. |
 | Learning evidence | **Source exercises + self-recall** | Use source-provided objective exercises when available. Otherwise use free recall, cloze prompts, and Again/Almost/Got it. Self-report is confidence/review evidence, not objective mastery. |
 | Media ambition | **Text/data first + official embeds** | Deterministic pages and charts are the baseline. Use NASA media, PhET, and trusted video only through permitted delivery methods. No YouTube downloading/rehosting or indiscriminate media caching. |
@@ -33,24 +33,28 @@
 ## 3. Resulting system
 
 ```text
-Scheduled source-ingestion worker
-  → allowlisted source adapters
-  → rights/quality/deduplication gates
+PWA tracks the local unseen buffer
+  → at the low-water mark, requests the next unseen batch from the content service
+  → content service checks the ready reservoir (no learner profile or events sent)
+  → if below target, enqueues source discovery and replenishment
+  → allowlisted source adapters fetch new candidates
+  → rights/quality/deduplication gates fail closed or accept
   → deterministic lesson transformation
-  → versioned static catalog shards
-  → hosted PWA progressively fetches unseen batches
-  → local ranking and infinite vertical stream
-  → local profile, recall history, saves, and offline cache
+  → versioned catalog shards are published
+  → PWA receives unseen batches and ranks them locally
+  → infinite vertical stream; profile, recall history, saves, and offline cache stay local
 ```
+
+This is the dynamic replenishment loop. A small content-control service (a local Node process for personal use or one serverless/edge function for public hosting) is required to turn a low-buffer signal into new source ingestion. A purely static deployment can only prebuild a finite catalog with an external scheduler; it cannot react to consumption.
 
 The pure infinite feed is a supply and presentation decision, not an instruction to autoplay unrelated media in the middle of a retrieval exercise. Video/audio remains user-controlled, and a lesson must end before the next vertical discovery item begins.
 
 ## 4. Implementation defaults that do not need more product discussion
 
 - **Adapter order:** Wikipedia first for revision/share-alike handling; Stats NZ second for API keys, data cards, and adapted-data attribution; then NASA, USGS, DOC, NIWA, MfE, GeoNet, LINZ, and other allowlisted sources.
-- **Catalog scale:** precompute a substantial unseen pool and replenish it on a schedule. Add live on-demand ingestion only if real usage repeatedly exhausts that pool.
+- **Catalog scale:** replenish from actual consumption. Start with a per-install low-water mark (for example 8 unseen eligible lessons) and a target reservoir (for example 40 lessons), refreshed by the content service before the learner reaches the end. A periodic job may prewarm or repair the reservoir, but it is not the primary mechanism. A fixed seed list that only rebuilds the same lessons is not replenishment; discovery must advance.
 - **Repository packaging:** keep source adapters, policies, and attribution manifests in the open-source repo. Do not assume third-party lesson caches belong in the repo. NC content is an explicit opt-in build/source lane, not silently bundled into the default distributable corpus.
-- **Secrets:** API keys exist only in the scheduled worker/CI environment, never in browser code or public catalog shards.
+- **Secrets:** API keys exist only in the content service/worker environment, never in browser code or public catalog shards. Low-buffer signals carry no learner profile or behavioral history.
 - **Ranking:** interpretable local rules; proposed starting slate 70% new learning, 20% due review, 10% exploration. Weights and ratios are hypotheses to evaluate, not established constants.
 - **Review schedule:** start with simple expanding intervals such as 1, 3, 7, and 16 days, adjusted using self-recall outcomes. Do not claim these intervals are scientifically universal.
 - **Taxonomy:** begin with source, topic, region, format, expected duration, and basic difficulty. Add concept prerequisites and a richer knowledge graph only when real content requires them.
