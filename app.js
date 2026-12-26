@@ -242,7 +242,7 @@ function enableMouseDragging(pages, getCurrentPage, goToPage) {
 
 function renderPage(page, lesson, index) {
   const section = document.createElement('section');
-  section.className = 'page';
+  section.className = page.image ? 'page page-image-card' : 'page';
   section.setAttribute('aria-label', `Page ${index + 1} of ${lesson.pages.length}`);
 
   const ideaCount = ideaCountFor(lesson);
@@ -256,7 +256,7 @@ function renderPage(page, lesson, index) {
   }
 
   const body = document.createElement('div');
-  body.className = 'page-body';
+  body.className = page.image ? 'page-body has-image' : 'page-body';
   if (page.image) body.append(renderLessonImage(page.image));
 
   const kicker = document.createElement('p');

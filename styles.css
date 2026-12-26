@@ -308,6 +308,25 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
   .sheet-inner { padding-left: 20px; padding-right: 20px; }
 }
 
+@media (max-width: 600px) {
+  .page-image-card { padding-top: 14px; padding-bottom: 48px; }
+  .page-body.has-image {
+    display: grid; grid-template-columns: 80px minmax(0, 1fr); column-gap: 12px; row-gap: 9px;
+    align-content: safe center; align-items: start;
+  }
+  .page-body.has-image .page-image { grid-column: 1; grid-row: 1 / span 2; width: 80px; max-width: none; align-items: flex-start; gap: 3px; }
+  .page-body.has-image .page-image img { width: 80px; height: 80px; border-radius: 13px; }
+  .page-body.has-image .page-image figcaption { padding: 0; font-size: .54rem; line-height: 1.25; text-align: left; }
+  .page-body.has-image .page-kicker { grid-column: 2; grid-row: 1; align-self: end; }
+  .page-body.has-image h3 { grid-column: 2; grid-row: 2; align-self: start; font-size: clamp(1.25rem, 3.7vh, 1.55rem); line-height: 1.1; }
+  .page-body.has-image h3.long-title { font-size: clamp(1.1rem, 3.2vh, 1.35rem); }
+  .page-body.has-image .page-lead, .page-body.has-image .page-detail, .page-body.has-image > p:not(.page-kicker) { grid-column: 1 / -1; }
+  .page-body.has-image .page-lead { font-size: clamp(1rem, 2.3vh, 1.13rem); line-height: 1.4; }
+  .page-body.has-image .page-detail { padding: 8px 11px 9px; }
+  .page-body.has-image .page-detail p:not(.page-detail-label) { font-size: .85rem; line-height: 1.42; }
+  .page-image-card .page-hint { padding-top: 6px; }
+}
+
 @media (max-height: 690px) {
   .page { padding-top: 18px; }
   .page-body { gap: 8px; }
