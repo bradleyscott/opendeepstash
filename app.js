@@ -257,6 +257,7 @@ function renderPage(page, lesson, index) {
 
   const body = document.createElement('div');
   body.className = 'page-body';
+  if (page.image) body.append(renderLessonImage(page.image));
 
   const kicker = document.createElement('p');
   kicker.className = 'page-kicker';
@@ -322,6 +323,39 @@ function renderPage(page, lesson, index) {
     section.append(hint);
   }
   return section;
+}
+
+function renderLessonImage(image) {
+  const figure = document.createElement('figure');
+  figure.className = 'page-image';
+  const element = document.createElement('img');
+  element.src = image.url;
+  element.alt = image.alt || '';
+  element.loading = 'lazy';
+  element.decoding = 'async';
+  if (image.width && image.height) {
+    element.width = image.width;
+    element.height = image.height;
+  }
+  element.addEventListener('error', () => figure.remove());
+
+  const caption = document.createElement('figcaption');
+  caption.append('Image: ');
+  const credit = document.createElement('a');
+  credit.href = image.pageUrl;
+  credit.target = '_blank';
+  credit.rel = 'noopener noreferrer';
+  credit.textContent = image.credit;
+  caption.append(credit, ' · ');
+  const license = document.createElement('a');
+  license.href = image.licenseUrl;
+  license.target = '_blank';
+  license.rel = 'noopener noreferrer';
+  license.textContent = image.license;
+  caption.append(license);
+
+  figure.append(element, caption);
+  return figure;
 }
 
 function ideaCountFor(lesson) {
@@ -745,6 +779,7 @@ function openReading(lesson) {
       title.textContent = page.title;
       section.append(title);
     }
+    if (page.image) section.append(renderLessonImage(page.image));
     if (page.lead) {
       const lead = document.createElement('p');
       lead.className = 'page-lead';

@@ -19,6 +19,8 @@ Current deployment: Vercel project `opendeepstash`, production URL <https://open
 - Run the app with `npm run dev`; there is no build step.
 - Keep vertical discovery separate from finite horizontal lessons. Never autoplay an unrelated lesson after a retrieval prompt.
 - Keep automatically generated source lessons digestible: at most four short key-idea cards, each with a section heading, one lead sentence, and at most one short supporting sentence; full source text belongs behind the source link or continuous-reading view.
+- Generated recall must stay deterministic and source-grounded: use fill-in-the-gap prompts cut from unchanged lesson sentences, not open-ended "explain it in your own words" prompts or AI-written questions.
+- Label generated idea cards from their source structure (for example, `Overview` and `Idea 2 of 4`), not with generic onboarding copy such as "Start here".
 - Swipe must always have visible button and keyboard alternatives. Preserve continuous reading, reduced motion, reflow, captions/transcripts, and inactive-panel accessibility.
 - Do not send behavioral events to a server by default. Profile inspect/reset/export and data portability are core features.
 
@@ -26,6 +28,7 @@ Current deployment: Vercel project `opendeepstash`, production URL <https://open
 
 - Application code is AGPL-3.0-or-later. Third-party lessons and assets retain their own rights.
 - Every source and asset needs an exact canonical URL, creator, license/version, transformations, and review status. Do not treat public availability, an API, or an embed as permission to rehost or adapt.
+- Wikipedia lead images are optional extras: attach one only when Wikimedia Commons metadata gives a reusable license (CC0, public domain, CC BY, or CC BY-SA), a named creator, and a license URL. Show the image remotely with its credit, license link, and Commons file page; fail closed on NC, ND, non-free, or missing metadata.
 - Keep public-domain/CC0/CC BY/CC BY-SA material in the main corpus. Isolate NC material and never mix incompatible SA/NC obligations into one derivative.
 - Do not scrape Deepstash, TikTok, commercial book summaries, or ordinary YouTube videos.
 - The personal MVP uses source-level trust and automated publication from narrow trusted-source allowlists; per-lesson human editorial review is not a product requirement.

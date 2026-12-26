@@ -140,8 +140,7 @@ export async function ingestWikipedia({
   }
   await stateStore.set(rotationKey, (start + categoriesPerRun) % discovery.length);
 
-  const published = [];
-  const retrievedAt = new Date().toISOString();
+  const pending = [];
   for (const candidate of candidates.slice(0, maxCandidates)) {
     try {
       const page = await fetchWikipediaPage(candidate.title, { cacheDir, ...fetchOptions });
@@ -157,11 +156,29 @@ export async function ingestWikipedia({
         skipped.push({ title: page.title, reason: quality.skipReason });
         continue;
       }
-      published.push(buildWikipediaLesson(page, { topic: candidate.topic }, quality, retrievedAt));
-      publishedIds.add(pageId);
-      publishedTitles.add(page.title);
+      pending.push({ page, candidate, quality });
     } catch (error) {
       skipped.push({ title: candidate.title, reason: error.message });
+    }
+  }
+
+  const published = [];
+  const retrievedAt = new Date().toISOString();
+  const images = await fetchLeadImageAssets(pending.map((entry) => entry.page), { cacheDir, ...fetchOptions });
+  for (const { page, candidate, quality } of pending) {
+    try {
+      const lesson = buildWikipediaLesson(
+        page,
+        { topic: candidate.topic },
+        quality,
+        retrievedAt,
+        images.get(String(page.pageid)) || null,
+      );
+      published.push(lesson);
+      publishedIds.add(String(page.pageid));
+      publishedTitles.add(page.title);
+    } catch (error) {
+      skipped.push({ title: page.title, reason: error.message });
     }
   }
 
@@ -225,7 +242,7 @@ export async function fetchWikipediaPage(title, options = {}) {
     action: 'query',
     format: 'json',
     formatversion: '2',
-    prop: 'extracts|info|revisions|categories|pageprops',
+    prop: 'extracts|info|revisions|categories|pageprops|pageimages',
     titles: title,
     redirects: '1',
     explaintext: '1',
@@ -233,11 +250,141 @@ export async function fetchWikipediaPage(title, options = {}) {
     cllimit: 'max',
     rvprop: 'ids|timestamp',
     inprop: 'url',
+    piprop: 'name|thumbnail|original',
+    pithumbsize: '960',
   }).toString();
   const data = await fetchJson(url, options);
   const page = data.query?.pages?.[0];
   if (!page || page.missing !== undefined || !page.extract) throw new Error(`No usable Wikipedia extract for ${title}`);
   return page;
+}
+
+export async function fetchLeadImageAssets(pages, options = {}) {
+  const assets = new Map();
+  const wanted = pages
+    .filter((page) => page?.pageimage)
+    .map((page) => ({
+      pageId: String(page.pageid),
+      pageTitle: page.title,
+      fileName: page.pageimage,
+      key: normalizeFileKey(page.pageimage),
+    }));
+  if (!wanted.length) return assets;
+
+  const byKey = new Map();
+  for (const item of wanted) {
+    if (!byKey.has(item.key)) byKey.set(item.key, []);
+    byKey.get(item.key).push(item);
+  }
+
+  const uniqueNames = [...new Set(wanted.map((item) => item.fileName))];
+  for (let offset = 0; offset < uniqueNames.length; offset += 10) {
+    const names = uniqueNames.slice(offset, offset + 10);
+    const url = new URL(API_URL);
+    url.search = new URLSearchParams({
+      action: 'query',
+      format: 'json',
+      formatversion: '2',
+      prop: 'imageinfo',
+      iiprop: 'url|extmetadata',
+      iiurlwidth: '960',
+      titles: names.map((name) => `File:${name}`).join('|'),
+    }).toString();
+    let data;
+    try {
+      data = await fetchJson(url, options);
+    } catch {
+      continue;
+    }
+    for (const imagePage of data.query?.pages || []) {
+      if (imagePage.missing !== undefined) continue;
+      const asset = buildImageAsset(imagePage);
+      if (!asset) continue;
+      for (const item of byKey.get(normalizeFileKey(imagePage.title)) || []) {
+        assets.set(item.pageId, {
+          ...asset,
+          alt: asset.alt || `Illustration for ${item.pageTitle}`,
+        });
+      }
+    }
+  }
+  return assets;
+}
+
+export function buildImageAsset(imagePage) {
+  const info = imagePage?.imageinfo?.[0];
+  if (!info) return null;
+  const metadata = info.extmetadata || {};
+  const license = stripHtml(metadataValue(metadata.LicenseShortName));
+  const usage = stripHtml(metadataValue(metadata.UsageTerms));
+  const licenseUrl = metadataValue(metadata.LicenseUrl).trim();
+  const credit = stripHtml(metadataValue(metadata.Artist));
+  if (!license || !credit || !/^https:\/\//.test(licenseUrl)) return null;
+  if (!isAllowedImageLicense(license, usage, licenseUrl)) return null;
+
+  const url = info.thumburl || info.url;
+  const pageUrl = info.descriptionurl;
+  if (!url || !pageUrl || !/^https:\/\//.test(url)) return null;
+  if (!/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/.test(pageUrl)) return null;
+
+  const description = stripHtml(metadataValue(metadata.ImageDescription)) || stripHtml(metadataValue(metadata.ObjectName));
+  return {
+    kind: 'image',
+    url,
+    pageUrl,
+    alt: truncateText(description, 160),
+    credit,
+    license,
+    licenseUrl,
+    width: Number.isFinite(Number(info.thumbwidth)) ? Number(info.thumbwidth) : null,
+    height: Number.isFinite(Number(info.thumbheight)) ? Number(info.thumbheight) : null,
+    transformations: ['Displayed as a remote thumbnail without modification'],
+    reviewStatus: 'auto-published',
+  };
+}
+
+export function isAllowedImageLicense(license, usage = '', licenseUrl = '') {
+  const combined = `${license} ${usage}`;
+  if (/\b(?:NC|ND)\b|non-?commercial|no ?deriv/i.test(combined)) return false;
+  if (/^CC0\b/i.test(license)) return true;
+  if (/^CC[ -]BY(?:[ -]SA)?\b/i.test(license)) return true;
+  if (/^(?:Creative Commons Attribution|CC[ -]BY)/i.test(usage)) return true;
+  if (/^(?:Public domain|PD(?:-|$)|No known copyright)/i.test(license)) return /^https:\/\//.test(licenseUrl);
+  return false;
+}
+
+function normalizeFileKey(value) {
+  return String(value || '')
+    .replace(/^File:/i, '')
+    .replaceAll('_', ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function metadataValue(entry) {
+  return typeof entry?.value === 'string' ? entry.value : '';
+}
+
+function stripHtml(value) {
+  return String(value || '')
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(Number.parseInt(code, 16)))
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function truncateText(value, limit) {
+  if (!value || value.length <= limit) return value || '';
+  return `${value.slice(0, limit - 1).replace(/\s+\S*$/, '')}…`;
 }
 
 export function evaluateWikipediaQuality(page) {
@@ -254,7 +401,7 @@ export function evaluateWikipediaQuality(page) {
   return { skipReason: 'Not a Featured or Good article' };
 }
 
-export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date().toISOString()) {
+export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date().toISOString(), image = null) {
   const revision = page.revisions?.[0];
   if (!revision?.revid) throw new Error(`Missing revision ID for ${page.title}`);
 
@@ -273,6 +420,10 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
   pages.forEach((card, index) => {
     card.kicker = index === 0 ? 'Overview' : `Idea ${index + 1} of ${pages.length}`;
   });
+  const asset = image
+    ? { ...image, alt: image.alt || `Illustration for ${page.title}` }
+    : null;
+  if (asset) pages[0].image = asset;
 
   const recallText = pages[0].lead || firstSubstantiveParagraph(selected);
   const recallItems = buildRecallItems(pages, { lessonTitle: page.title });
@@ -288,7 +439,8 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
   });
 
   const revisionUrl = `https://en.wikipedia.org/w/index.php?title=${encodeURIComponent(page.title)}&oldid=${revision.revid}`;
-  const changes = 'Automatically reduced to short source-sentence cards with section headings; wording is unchanged and sentences may be excerpted from longer sections. Recall removes key terms from unchanged source sentences. Not independently reviewed.';
+  const imageNote = asset ? ' The lead image is shown remotely from Wikimedia Commons with its own credit and license.' : '';
+  const changes = `Automatically reduced to short source-sentence cards with section headings; wording is unchanged and sentences may be excerpted from longer sections. Recall removes key terms from unchanged source sentences.${imageNote} Not independently reviewed.`;
 
   return {
     schemaVersion: 1,
@@ -321,11 +473,13 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
       presentationVersion: PRESENTATION_VERSION,
       qualityClass: quality.label,
       contentHash: `sha256:${createHash('sha256').update(page.extract).digest('hex')}`,
+      ...(asset ? { assets: [asset] } : {}),
       transformations: [
         'Retrieved plaintext with wiki section headings from the MediaWiki API',
         'Selected up to four short ideas from the introduction and early substantive sections',
         'Kept one lead sentence and at most one short supporting sentence per card without changing wording',
         'Blanked key terms in up to two unchanged source sentences for deterministic self-recall',
+        ...(asset ? ['Attached the article lead image from Wikimedia Commons with creator, license, and source metadata'] : []),
       ],
     },
     pages,

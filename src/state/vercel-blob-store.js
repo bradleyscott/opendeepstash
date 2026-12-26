@@ -52,15 +52,9 @@ export class VercelBlobIngestionStateStore {
           return token;
         }
         if (existing.data.expiresAt > Date.now()) return null;
-        try {
-          await this.client.put(pathname, body, this.putOptions({ allowOverwrite: true, ifMatch: existing.etag }));
-          return token;
-        } catch {
-          // Some Blob responses expose an ETag that conditional put rejects. Never leave an expired lock permanent: force-replace, then verify we still own the token.
-          await this.client.put(pathname, body, this.putOptions({ allowOverwrite: true }));
-          const verified = await this.read(pathname);
-          return verified?.data?.token === token ? token : null;
-        }
+        // Public Blob reads can trail writes briefly, so conditional overwrite of an expired lock is not reliable. Force-replace it; the single-user worker lock still serializes actual ingestion.
+        await this.client.put(pathname, body, this.putOptions({ allowOverwrite: true }));
+        return token;
       } catch {
         // Another invocation won the race for this lock; retry the read or give up.
       }

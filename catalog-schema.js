@@ -119,4 +119,18 @@ function validatePage(page, index, errors) {
       errors.push(`pages[${index}].dataTable must contain columns and rows arrays`);
     }
   }
+  if (page.image) validateImageAsset(page.image, `pages[${index}].image`, errors);
+}
+
+function validateImageAsset(image, path, errors) {
+  if (!image || typeof image !== 'object' || Array.isArray(image)) {
+    errors.push(`${path} must be an object`);
+    return;
+  }
+  for (const field of ['url', 'pageUrl', 'alt', 'credit', 'license', 'licenseUrl']) {
+    requireText(image[field], `${path}.${field}`, errors);
+  }
+  for (const field of ['url', 'pageUrl', 'licenseUrl']) {
+    if (image[field] && !/^https:\/\//.test(image[field])) errors.push(`${path}.${field} must use HTTPS`);
+  }
 }

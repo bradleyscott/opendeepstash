@@ -5,11 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   buildClozeItem,
+  buildImageAsset,
   buildWikipediaLesson,
   chunkParagraphs,
   discoverWikipediaCandidates,
   evaluateWikipediaQuality,
   ingestWikipedia,
+  isAllowedImageLicense,
   parseWikipediaSections,
   splitSourceSentences,
 } from '../src/ingestion/wikipedia.js';
@@ -44,8 +46,28 @@ test('quality gates accept Featured articles and reject maintenance-tagged conte
 });
 
 test('builds an extractive lesson with concise one-idea cards and provenance', () => {
-  const lesson = buildWikipediaLesson(page(), { topic: 'Psychology' }, { label: 'Featured article', score: 0.98 }, '2026-12-26T00:00:00.000Z');
+  const image = {
+    kind: 'image',
+    url: 'https://thumb.wikimedia.org/test.jpg',
+    pageUrl: 'https://commons.wikimedia.org/wiki/File:Test.jpg',
+    alt: 'A test diagram',
+    credit: 'Example Author',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    transformations: ['Displayed as a remote thumbnail without modification'],
+    reviewStatus: 'auto-published',
+  };
+  const lesson = buildWikipediaLesson(
+    page(),
+    { topic: 'Psychology' },
+    { label: 'Featured article', score: 0.98 },
+    '2026-12-26T00:00:00.000Z',
+    image,
+  );
   assert.equal(lesson.id, 'wikipedia-59160');
+  assert.equal(lesson.pages[0].image.credit, 'Example Author');
+  assert.equal(lesson.pages[0].image.license, 'CC BY-SA 4.0');
+  assert.deepEqual(lesson.provenance.assets, [lesson.pages[0].image]);
   assert.equal(lesson.contentVersion, '123456-v3');
   assert.equal(lesson.provenance.presentationVersion, 3);
   assert.equal(lesson.pages[0].kicker, 'Overview');
@@ -103,6 +125,48 @@ test('builds deterministic source cloze items', () => {
     buildClozeItem('The missile weighs about 10 kg.'),
     { prompt: 'The missile weighs about _____.', answer: '10 kg' },
   );
+});
+
+test('accepts only reusable Commons image licenses and extracts credit metadata', () => {
+  assert.equal(isAllowedImageLicense('CC BY-SA 4.0'), true);
+  assert.equal(isAllowedImageLicense('CC BY 2.5', '', 'https://creativecommons.org/licenses/by/2.5'), true);
+  assert.equal(isAllowedImageLicense('CC0'), true);
+  assert.equal(isAllowedImageLicense('CC BY-NC-SA 4.0'), false);
+  assert.equal(isAllowedImageLicense('CC BY-ND 4.0'), false);
+  assert.equal(isAllowedImageLicense('Non-free fair use'), false);
+
+  const asset = buildImageAsset({
+    title: 'File:Test diagram.jpg',
+    imageinfo: [{
+      thumburl: 'https://thumb.wikimedia.org/test.jpg',
+      descriptionurl: 'https://commons.wikimedia.org/wiki/File:Test_diagram.jpg',
+      thumbwidth: 960,
+      thumbheight: 540,
+      extmetadata: {
+        LicenseShortName: { value: 'CC BY 4.0' },
+        LicenseUrl: { value: 'https://creativecommons.org/licenses/by/4.0' },
+        Artist: { value: '<a href="https://example.org">Jane Doe</a>' },
+        ImageDescription: { value: '<p>A labelled test diagram.</p>' },
+      },
+    }],
+  });
+  assert.equal(asset.credit, 'Jane Doe');
+  assert.equal(asset.alt, 'A labelled test diagram.');
+  assert.equal(asset.licenseUrl, 'https://creativecommons.org/licenses/by/4.0');
+
+  const rejected = buildImageAsset({
+    title: 'File:Poster.jpg',
+    imageinfo: [{
+      thumburl: 'https://thumb.wikimedia.org/poster.jpg',
+      descriptionurl: 'https://commons.wikimedia.org/wiki/File:Poster.jpg',
+      extmetadata: {
+        LicenseShortName: { value: 'CC BY-NC 4.0' },
+        LicenseUrl: { value: 'https://creativecommons.org/licenses/by-nc/4.0' },
+        Artist: { value: 'Someone' },
+      },
+    }],
+  });
+  assert.equal(rejected, null);
 });
 
 test('pagination preserves all wording when chunks are rejoined', () => {
