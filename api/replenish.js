@@ -1,7 +1,6 @@
-import { Redis } from '@upstash/redis';
 import { send } from '@vercel/queue';
 import { createReplenishService, REPLENISH_TOPIC, ReplenishRequestError } from '../src/replenishment/service.js';
-import { UpstashIngestionStateStore } from '../src/state/upstash-store.js';
+import { VercelBlobIngestionStateStore } from '../src/state/vercel-blob-store.js';
 
 let defaultService;
 
@@ -27,7 +26,7 @@ export function createReplenishHandler({ getService = () => (defaultService ||= 
 }
 
 function createDefaultService() {
-  const stateStore = new UpstashIngestionStateStore({ redis: Redis.fromEnv() });
+  const stateStore = new VercelBlobIngestionStateStore();
   return createReplenishService({
     stateStore,
     cooldownSeconds: Number(process.env.REPLENISH_COOLDOWN_SECONDS || 300),

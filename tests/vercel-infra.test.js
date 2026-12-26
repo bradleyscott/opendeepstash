@@ -7,6 +7,7 @@ import { VercelBlobCatalogRepository } from '../src/catalog/vercel-blob-reposito
 import { FileIngestionStateStore } from '../src/state/file-store.js';
 import { MemoryIngestionStateStore } from '../src/state/memory-store.js';
 import { UpstashIngestionStateStore } from '../src/state/upstash-store.js';
+import { VercelBlobIngestionStateStore } from '../src/state/vercel-blob-store.js';
 
 function lesson() {
   return {
@@ -98,6 +99,60 @@ test('memory state store handles cursors and lock ownership', async () => {
   assert.equal(await store.acquireLock('content:lock'), null);
   assert.equal(await store.releaseLock('content:lock', 'wrong-token'), false);
   assert.equal(await store.releaseLock('content:lock', token), true);
+});
+
+function fakeBlobClient() {
+  const store = new Map();
+  let version = 0;
+  return {
+    store,
+    async put(pathname, body, options = {}) {
+      const existing = store.get(pathname);
+      if (options.ifMatch !== undefined && existing?.etag !== options.ifMatch) {
+        throw new Error('precondition failed');
+      }
+      if (!options.allowOverwrite && existing) throw new Error('blob already exists');
+      const etag = `etag-${++version}`;
+      store.set(pathname, { body, etag });
+      return { pathname, etag };
+    },
+    async get(pathname) {
+      const existing = store.get(pathname);
+      if (!existing) return null;
+      const bytes = new TextEncoder().encode(existing.body);
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(bytes);
+          controller.close();
+        },
+      });
+      return { statusCode: 200, stream, blob: { etag: existing.etag, pathname } };
+    },
+    async del(pathname) {
+      store.delete(pathname);
+    },
+  };
+}
+
+test('Vercel Blob state store persists values and uses atomic lock writes', async () => {
+  const client = fakeBlobClient();
+  const store = new VercelBlobIngestionStateStore({ client });
+  await store.set('source:wikipedia:cursor', { cmcontinue: 'page-2' });
+  assert.deepEqual(await store.get('source:wikipedia:cursor'), { cmcontinue: 'page-2' });
+  assert.equal(await store.increment('catalog:ready-count', 2), 2);
+
+  const token = await store.acquireLock('content:lock', { ttlSeconds: 30 });
+  assert.ok(token);
+  assert.equal(await store.acquireLock('content:lock', { ttlSeconds: 30 }), null);
+  assert.equal(await store.releaseLock('content:lock', 'wrong-token'), false);
+  assert.equal(await store.releaseLock('content:lock', token), true);
+  const nextToken = await store.acquireLock('content:lock', { ttlSeconds: 30 });
+  assert.ok(nextToken);
+  assert.notEqual(nextToken, token);
+
+  await store.set('short-lived', 'value', { ttlSeconds: 0.01 });
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(await store.get('short-lived', null), null);
 });
 
 test('Upstash state adapter maps Redis operations and safe lock release', async () => {

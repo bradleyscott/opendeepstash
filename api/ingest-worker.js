@@ -1,10 +1,9 @@
 import { QueueClient } from '@vercel/queue';
-import { Redis } from '@upstash/redis';
 import { VercelBlobCatalogRepository } from '../src/catalog/vercel-blob-repository.js';
 import { ingestStatsNz } from '../src/ingestion/stats-nz.js';
 import { ingestWikipedia } from '../src/ingestion/wikipedia.js';
 import { runReplenishmentJob } from '../src/replenishment/service.js';
-import { UpstashIngestionStateStore } from '../src/state/upstash-store.js';
+import { VercelBlobIngestionStateStore } from '../src/state/vercel-blob-store.js';
 
 const queue = new QueueClient();
 
@@ -26,7 +25,7 @@ async function statsNzAdapter(deps) {
 }
 
 async function processReplenishment(message) {
-  const stateStore = new UpstashIngestionStateStore({ redis: Redis.fromEnv() });
+  const stateStore = new VercelBlobIngestionStateStore();
   const catalogRepository = new VercelBlobCatalogRepository({
     baseUrl: process.env.CATALOG_PUBLIC_BASE_URL,
   });

@@ -1,6 +1,6 @@
 # Vercel deployment plan
 
-**Status:** critical-path implementation in progress; not deployed yet. Implemented: Vercel Blob/Upstash adapters, persistent discovery cursor, local + Vercel replenish endpoint logic, queue worker, catalog-index proxy, and PWA low-water trigger. Remaining: live project/resource setup, deployment verification, scheduled prewarm, and further source adapters.  
+**Status:** critical-path implementation in progress; not deployed yet. Implemented: Vercel Blob catalog + Blob state adapters (Upstash adapter optional), persistent discovery cursor, local + Vercel replenish endpoint logic, queue worker, catalog-index proxy, and PWA low-water trigger. Remaining: live project/resource setup, deployment verification, scheduled prewarm, and further source adapters.  
 **Primary target:** Vercel Hobby  
 **Fallback target:** Netlify Free credit plan  
 **Scope:** personal, non-commercial use while on free plans
@@ -31,7 +31,7 @@ The learner profile, ranking, seen-lesson history, saves, recall history, and of
 | Low-buffer endpoint | Vercel Function, Node.js runtime | `POST /api/replenish`; no Edge runtime because ingestion code uses Node APIs. |
 | Background job | Vercel Queues | Producer is the Function; consumer is a private Function subscribed to `content-replenish`. Beta. |
 | Catalog storage | Vercel Blob, public store | Public `index.json` and immutable shard JSON files. No learner data. |
-| Cursors, locks, job state | Upstash Redis free tier | 250 MB and 500,000 commands/month per Upstash pricing page; connect through Vercel Marketplace. |
+| Cursors, locks, job state | Vercel Blob `state/` prefix (primary Hobby single-user) | Uses atomic create / `ifMatch` conditional writes for locks and cooldowns. No learner data. The Upstash Redis adapter remains available as an optional alternative for higher concurrency. |
 | Optional prewarm/repair | Vercel Schedules | Start with a low-frequency prewarm only; not the primary trigger. Beta. |
 | API secrets | Vercel Environment Variables | Service-side only. Never exposed in browser bundles or catalog files. |
 
@@ -58,23 +58,23 @@ Required operations:
 readIndex()
 writeImmutableShard(shardId, shardJson)
 updateIndex(indexJson)
-readState() / updateState()       # Upstash, not Blob
+readState() / updateState()       # small state objects under the Blob state/ prefix (or optional Upstash)
 ```
 
 Publication order:
 
 1. Write the new immutable shard to Blob.
 2. Update `index.json` to reference it.
-3. Update reservoir state in Redis.
+3. Update reservoir state in the state store.
 
-If the worker fails after step 1, the old `index.json` remains valid and the unindexed shard is harmless. A later run can reuse or overwrite the unreferenced shard. Use a Redis lock to prevent concurrent index updates.
+If the worker fails after step 1, the old `index.json` remains valid and the unindexed shard is harmless. A later run can reuse or overwrite the unreferenced shard. Use an atomic Blob lock (or optional Redis lock) to prevent concurrent index updates.
 
 ### HTTP cache
 
 `src/ingestion/http.js` currently caches API responses in `.cache/`. In Vercel Functions:
 
 - Use an in-memory short cache only within a single job, or
-- Store reusable HTTP responses in Upstash with a short TTL, or
+- Store reusable HTTP responses in the state/cache store with a short TTL, or
 - Disable cross-job HTTP caching for the first deployment.
 
 Do not rely on the local `.cache/` directory in production.
@@ -104,20 +104,20 @@ Input is intentionally minimal and profile-free:
 Server behavior:
 
 1. Validate request shape and request size.
-2. Check the current ready reservoir and active-refill state in Upstash.
+2. Check the active-refill/cooldown state in the state store.
 3. If reservoir is above the low-water threshold, return `200 { queued: false }`.
 4. If a refill is already active, return `202 { queued: false, active: true }`.
 5. Otherwise, use an idempotency key/cooldown and enqueue one `content-replenish` job.
 6. Return `202` immediately; never run ingestion in the request/response path.
 
-Add a lightweight rate limit or cooldown in Upstash so repeated client requests cannot fan out jobs. No recommendation profile, lesson history, or user identifier is sent.
+Add a lightweight rate limit or cooldown in the state store so repeated client requests cannot fan out jobs. No recommendation profile, lesson history, or user identifier is sent.
 
 ### Queue consumer
 
 The private consumer function should:
 
 1. Acquire a short-lived lock with a TTL.
-2. Load the source discovery cursor from Upstash.
+2. Load the source discovery cursor from the state store.
 3. Fetch a bounded number of new candidates from allowlisted adapters.
 4. Validate rights, quality gates, and duplicates.
 5. Transform deterministic lessons.
@@ -127,7 +127,7 @@ The private consumer function should:
 
 Keep each job small enough for a Hobby Function's 300-second limit and CPU budget. Start with one source batch per job and cap lessons per job (for example, 20).
 
-### State keys in Upstash
+### State keys
 
 Suggested keys:
 
@@ -143,7 +143,7 @@ catalog:published-ids
 catalog:rejected-ids
 ```
 
-Keep counters and cursors small. Content bodies belong in Blob, not Redis. Do not store learner identifiers or events here.
+Keep counters and cursors small. Content bodies belong in the catalog shards, not the state store. Do not store learner identifiers or events here. On the Hobby single-user deployment these state objects live under the same public Blob store's `state/` prefix; they contain only cursors, published/rejected IDs, locks, and job summaries.
 
 ## 5. PWA changes
 
@@ -173,9 +173,9 @@ A future `vercel.json` should configure:
 
 Dependencies expected for implementation:
 
-- `@vercel/blob` for public catalog storage.
+- `@vercel/blob` for public catalog storage and state objects.
 - `@vercel/queue` for sending and consuming Queue messages.
-- `@upstash/redis` for cursors, counters, and locks.
+- `@upstash/redis` only if the optional Upstash state adapter is selected instead of Blob.
 - `@vercel/schedules` only if a configured prewarm schedule needs SDK access.
 
 The static browser code should not import any server SDKs.
@@ -188,12 +188,12 @@ Set these in Vercel project settings, never in Git:
 BLOB_READ_WRITE_TOKEN
 CATALOG_PUBLIC_BASE_URL       # full public Blob URL for the catalog folder, ending in /catalog
 CATALOG_BLOB_PREFIX           # optional store-relative prefix; default: catalog
-UPSTASH_REDIS_REST_URL
-UPSTASH_REDIS_REST_TOKEN
 STATS_NZ_API_KEY
 ```
 
-Future source keys follow the same rule. Preview/production separation should use separate Blob/Redis resources or prefixes.
+Optional only if using the Upstash adapter instead of Blob state: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+
+Future source keys follow the same rule. Preview/production separation should use separate Blob resources or prefixes.
 
 ## 8. Free-plan operating budget
 
@@ -208,11 +208,11 @@ Vercel Hobby is expected to be enough for personal use if replenishment is batch
 - Keep the optional prewarm at a low frequency (at most a few times per day to start).
 - Monitor Blob advanced operations (2,000/month), Blob storage (1 GB), active CPU (4 hours/month), and Fast Data Transfer (100 GB/month).
 
-Netlify remains a fallback because the endpoint contract is provider-neutral. On Netlify, `POST /api/replenish` can call a Background Function, catalog writes can use Netlify Blobs, and Upstash can remain the state store. Netlify Free's 300-credit monthly hard limit makes it less suitable for frequent ingestion or frequent production deploys.
+Netlify remains a fallback because the endpoint contract is provider-neutral. On Netlify, `POST /api/replenish` can call a Background Function, catalog writes can use Netlify Blobs, and state can use Blobs or the optional Upstash adapter. Netlify Free's 300-credit monthly hard limit makes it less suitable for frequent ingestion or frequent production deploys.
 
 ## 9. Implementation sequence
 
-1. Add a provider-neutral catalog repository and Upstash state adapter; keep local filesystem tests working.
+1. Add a provider-neutral catalog repository and Blob/Upstash state adapters; keep local filesystem tests working.
 2. Refactor ingestion output from `writeCatalog` filesystem calls to the repository interface.
 3. Add Vercel Blob repository and `POST /api/replenish` with queue producer.
 4. Add queue consumer with locking, dedupe, batch limits, and state updates.

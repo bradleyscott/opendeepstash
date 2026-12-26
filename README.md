@@ -43,10 +43,10 @@ Create a Stats NZ subscription key at <https://portal.apis.stats.govt.nz/how-to-
 The PWA tracks remaining unseen lessons locally. When eight or fewer remain, it asks for another catalog shard, or sends a profile-free `POST /api/replenish` with `{ requestedCount, reason }`. It never sends its topic profile, history, or recommendation state.
 
 - **Local development:** `npm run dev` serves `/api/replenish` and runs the replenishment job in-process. Progress is logged in the terminal; a completed batch updates `catalog/` and `.cache/ingestion-state.json`.
-- **Vercel:** `api/replenish.js` checks cooldown/active locks in Upstash and publishes a `content-replenish` Queue message; `api/ingest-worker.js` consumes the job, runs the source adapters, and writes immutable shards plus `index.json` to public Vercel Blob. `api/catalog-index.js` exists only to serve the uncached index through the `/catalog/index.json` rewrite; shards are fetched directly from Blob.
-- **State:** Upstash keys hold cursors, published/rejected IDs, locks, and the last job summary. No learner data is stored there.
+- **Vercel:** `api/replenish.js` checks cooldown/active locks in the state store and publishes a `content-replenish` Queue message; `api/ingest-worker.js` consumes the job, runs the source adapters, and writes immutable shards plus `index.json` to public Vercel Blob. `api/catalog-index.js` exists only to serve the uncached index through the `/catalog/index.json` rewrite; shards are fetched directly from Blob.
+- **State:** On Hobby/single-user, Vercel Blob `state/` objects hold cursors, published/rejected IDs, locks, and the last job summary using conditional writes. An optional Upstash Redis adapter remains available. No learner data is stored there.
 
-The queue consumer and endpoint service logic are tested with in-memory stores. A live Vercel deployment still requires project/Blob/Upstash setup and environment variables from `docs/vercel-plan.md`.
+The queue consumer and endpoint service logic are tested with in-memory and fake-Blob stores. A live Vercel deployment still requires the Vercel project, Blob store, and environment variables from `docs/vercel-plan.md`.
 
 ## What works
 
@@ -72,7 +72,7 @@ The NASA video and poster require a network connection. Streaming the video cont
 - `catalog-client.js` — progressive, validated catalog shard client with index refresh.
 - `src/catalog/` — lesson schema, merge helper, catalog builder, local repository, and Vercel Blob repository.
 - `src/ingestion/` — HTTP cache/retry helpers and cursor-based Wikipedia/Stats NZ adapters.
-- `src/state/` — memory, file, and Upstash ingestion state stores.
+- `src/state/` — memory, file, Vercel Blob, and optional Upstash ingestion state stores.
 - `src/replenishment/` — refill request validation/deduplication and locked worker runner.
 - `api/` — Vercel Node Functions: `/api/replenish`, queue consumer `ingest-worker.js`, and catalog index proxy.
 - `scripts/` — ingestion entry points.

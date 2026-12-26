@@ -14,6 +14,7 @@ dist/
 # Test and coverage output
 coverage/
 
-# OpenChamber and OS files
+# OpenChamber, local deployment link, and OS files
 .openchamber/
+.vercel/
 .DS_Store
