@@ -57,6 +57,7 @@ The queue consumer and endpoint service logic are tested with in-memory and fake
 - Short video, CSS/SVG motion lessons, paginated explanations, quizzes, and an interactive compound-growth model.
 - Local personalization from topic choices, saves, “more/less,” completion, bounded dwell time, skips, quiz/recall results, and self-rated recall confidence.
 - Progressive generated-catalog loading in ranked batches when the learner gets close to the end, with catalog-index refresh for newly appended shards and low-water replenishment requests.
+- Concise source cards: up to four key-idea pages per lesson, each with a lead sentence and at most one short supporting sentence; full text remains available through continuous reading and the source link.
 - Data-table pages and source-excerpt self-recall with Again / Almost / Got it.
 - Topic diversity penalties and an adjustable exploration setting.
 - “Why this?” explanations, an inspectable learning profile, saved lessons, and full local reset.

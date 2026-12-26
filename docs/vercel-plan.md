@@ -86,7 +86,7 @@ The PWA keeps requesting `/catalog/index.json` (or `/catalog/shard-*.json` in lo
 - Blob uploads use store-relative paths under `CATALOG_BLOB_PREFIX` (default `catalog`). The repository discovers the public Blob base from existing metadata or a one-time probe; `CATALOG_PUBLIC_BASE_URL` is an optional override.
 - `vercel.json` rewrites `/catalog/index.json` to the tiny `/api/catalog-index` Function, which reads `catalog/index.json` from Blob via the SDK and returns it uncached. Blob shard references are absolute public Blob URLs.
 - Do not proxy every shard through a Function; direct public Blob delivery stays inside free-plan allowances.
-- Keep shard filenames immutable. `index.json` is the only mutable catalog object.
+- Keep shard filenames immutable. Blob publication uses content-hashed shard URLs so rebuilt catalogs never serve stale cached shards; `index.json` is the only mutable catalog object.
 
 ## 4. Replenishment endpoint and worker
 

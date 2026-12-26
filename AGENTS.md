@@ -18,6 +18,7 @@ Current deployment: Vercel project `opendeepstash`, production URL <https://open
 - Run `npm test` after changing `recommender.js`; ranking logic should remain pure and testable.
 - Run the app with `npm run dev`; there is no build step.
 - Keep vertical discovery separate from finite horizontal lessons. Never autoplay an unrelated lesson after a retrieval prompt.
+- Keep automatically generated source lessons digestible: at most four short key-idea cards, each with a section heading, one lead sentence, and at most one short supporting sentence; full source text belongs behind the source link or continuous-reading view.
 - Swipe must always have visible button and keyboard alternatives. Preserve continuous reading, reduced motion, reflow, captions/transcripts, and inactive-panel accessibility.
 - Do not send behavioral events to a server by default. Profile inspect/reset/export and data portability are core features.
 
