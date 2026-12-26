@@ -18,6 +18,23 @@ Open <http://localhost:4173>. Use a mobile viewport or a phone-sized browser win
 npm test
 ```
 
+## Ingest trusted content
+
+Generated catalog files are written to `catalog/` and intentionally ignored by Git. The browser falls back to the bundled demo lessons when no generated catalog exists.
+
+```sh
+# Fetch and validate the configured Wikipedia seeds
+npm run ingest:wikipedia
+
+# Build all available sources (Stats NZ is skipped if its key is absent)
+npm run ingest
+
+# Optional live Stats NZ ingestion: set the key in your environment first
+STATS_NZ_API_KEY=... npm run ingest:stats-nz
+```
+
+Create a Stats NZ subscription key at <https://portal.apis.stats.govt.nz/how-to-subscribe>. Keys are read only from `STATS_NZ_API_KEY`, never written into catalog files or browser code. See `.env.example` for the expected variable name. The configured Stats NZ query comes from the official Aotearoa Data Explorer API guide and can be replaced with filtered Developer API URLs in `content/stats-nz-series.json`.
+
 ## What works
 
 - Vertical, snap-based lesson feed with nested horizontal lesson pages.

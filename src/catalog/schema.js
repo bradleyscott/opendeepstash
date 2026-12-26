@@ -106,11 +106,16 @@ function validatePage(page, index, errors) {
   requireText(page.kicker, `pages[${index}].kicker`, errors);
   const hasContent = (
     (Array.isArray(page.text) && page.text.length > 0) ||
-    page.quiz || page.recall || page.video || page.visual || page.simulation ||
+    page.quiz || page.recall || page.video || page.visual || page.simulation || page.dataTable ||
     (Array.isArray(page.bullets) && page.bullets.length > 0)
   );
   if (!hasContent) errors.push(`pages[${index}] must contain lesson content`);
   if (page.text && (!Array.isArray(page.text) || page.text.some((paragraph) => typeof paragraph !== 'string'))) {
     errors.push(`pages[${index}].text must be an array of strings`);
+  }
+  if (page.dataTable) {
+    if (!Array.isArray(page.dataTable.columns) || !Array.isArray(page.dataTable.rows)) {
+      errors.push(`pages[${index}].dataTable must contain columns and rows arrays`);
+    }
   }
 }

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "forestry-northland-auckland-2018",
+    "title": "Forestry in Northland and Auckland, 2018",
+    "tableTitle": "Forestry by Regional Council",
+    "description": "Selected forestry values for Northland and Auckland in 2018, retrieved from Stats NZ's Forestry by Regional Council table using the filtered example from the official API guide.",
+    "topic": "New Zealand environment",
+    "dataflowId": "AGR_AGR_001",
+    "dataUrl": "https://api.data.stats.govt.nz/rest/data/STATSNZ,AGR_AGR_001,1.0/.1+2.2018?dimensionAtObservation=AllDimensions&format=csvfilewithlabels",
+    "sourcePageUrl": "https://www.stats.govt.nz/tools/aotearoa-data-explorer/"
+  }
+]

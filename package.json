@@ -8,7 +8,9 @@
     "dev": "node server.js",
     "start": "node server.js",
     "test": "node --test",
-    "ingest:wikipedia": "node scripts/ingest-wikipedia.js"
+    "ingest": "node scripts/ingest.js",
+    "ingest:wikipedia": "node scripts/ingest-wikipedia.js",
+    "ingest:stats-nz": "node scripts/ingest-stats-nz.js"
   },
   "license": "AGPL-3.0-or-later"
 }

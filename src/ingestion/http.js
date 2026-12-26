@@ -5,6 +5,14 @@ import { join } from 'node:path';
 const DEFAULT_USER_AGENT = 'OpenDeepstash/0.1 (personal educational prototype; scheduled source ingestion)';
 
 export async function fetchJson(url, options = {}) {
+  return fetchResource(url, { ...options, responseType: 'json' });
+}
+
+export async function fetchText(url, options = {}) {
+  return fetchResource(url, { ...options, responseType: 'text' });
+}
+
+async function fetchResource(url, options) {
   const {
     cacheDir,
     maxAgeMs = 6 * 60 * 60 * 1000,
@@ -13,6 +21,7 @@ export async function fetchJson(url, options = {}) {
     fetchImpl = fetch,
     sleepImpl = sleep,
     headers = {},
+    responseType,
   } = options;
   const cachePath = cacheDir ? join(cacheDir, `${hash(String(url))}.json`) : null;
 
@@ -25,7 +34,11 @@ export async function fetchJson(url, options = {}) {
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
       const response = await fetchImpl(url, {
-        headers: { 'User-Agent': DEFAULT_USER_AGENT, Accept: 'application/json', ...headers },
+        headers: {
+          'User-Agent': DEFAULT_USER_AGENT,
+          Accept: responseType === 'json' ? 'application/json' : 'text/csv, text/plain;q=0.9, */*;q=0.1',
+          ...headers,
+        },
         signal: AbortSignal.timeout(timeoutMs),
       });
 
@@ -36,7 +49,7 @@ export async function fetchJson(url, options = {}) {
       }
       if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
 
-      const data = await response.json();
+      const data = responseType === 'json' ? await response.json() : await response.text();
       if (cachePath) {
         await mkdir(cacheDir, { recursive: true });
         await writeFile(cachePath, JSON.stringify({ fetchedAt: new Date().toISOString(), data }), 'utf8');

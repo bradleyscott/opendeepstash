@@ -25,7 +25,7 @@ const SEVERE_MAINTENANCE = [
   /wikipedia articles needing clarification/i,
 ];
 
-export async function ingestWikipedia({ manifestPath = 'content/initial-sources.json', outputDir = 'catalog', cacheDir = '.cache/wikipedia', shardSize = 20, fetchOptions = {} } = {}) {
+export async function ingestWikipedia({ manifestPath = 'content/initial-sources.json', outputDir = 'catalog', cacheDir = '.cache/wikipedia', shardSize = 20, fetchOptions = {}, write = true } = {}) {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   const source = manifest.sources.find((item) => item.id === 'wikipedia');
   if (!source) throw new Error('Wikipedia source is missing from the manifest');
@@ -48,7 +48,7 @@ export async function ingestWikipedia({ manifestPath = 'content/initial-sources.
     }
   }
 
-  const index = await writeCatalog({ outputDir, lessons: published, shardSize, generatedAt: retrievedAt });
+  const index = write ? await writeCatalog({ outputDir, lessons: published, shardSize, generatedAt: retrievedAt }) : null;
   return { published, skipped, index };
 }
 
