@@ -209,6 +209,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .recall-item { position: relative; padding: 11px 13px 12px 38px; border: 1px solid color-mix(in srgb, var(--lesson-accent) 18%, var(--line)); border-radius: 14px; background: color-mix(in srgb, var(--lesson-soft) 34%, transparent); counter-increment: recall; }
 .recall-item::before { content: counter(recall); position: absolute; left: 12px; top: 12px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--lesson-soft); color: var(--lesson-accent); font-size: .62rem; font-weight: 800; }
 .recall-cloze { color: var(--ink) !important; font-size: clamp(.9rem, 1.8vh, .98rem) !important; line-height: 1.5 !important; margin: 0 !important; }
+.recall-choice-prompt { font-weight: 650 !important; }
+.recall-quote { width: 100%; margin: 7px 0 0; padding: 8px 10px; border-left: 2px solid var(--lesson-accent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--lesson-soft) 42%, transparent); color: #46554f; font-size: .82rem; line-height: 1.45; }
+.recall-options { display: grid; gap: 6px; width: 100%; margin-top: 8px; }
+.recall-option { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 11px; background: #fffefa; color: var(--ink); text-align: left; font-size: .82rem; line-height: 1.35; cursor: pointer; }
+.recall-option:hover:not(:disabled) { border-color: var(--lesson-accent); }
+.recall-option.correct { background: #e1efe4; border-color: #4c8a64; }
+.recall-option.incorrect { background: #f7e4dd; border-color: #b96951; }
+.recall-option:disabled { cursor: default; }
+.reading-content .recall-quote { margin: 6px 0; }
+.reading-content .reading-recall-answer { color: var(--ink); font-weight: 600; }
 .cloze-blank { display: inline-block; min-width: 2.1em; margin: 0 2px; padding: 0 7px; border-bottom: 2px solid var(--lesson-accent); border-radius: 5px 5px 0 0; background: color-mix(in srgb, var(--lesson-accent) 10%, transparent); color: var(--lesson-accent); font-weight: 750; line-height: 1.35; text-align: center; }
 .cloze-blank.revealed { padding: 1px 7px; border-bottom-color: transparent; border-radius: 6px; background: var(--lesson-soft); color: var(--ink); }
 .secondary-button, .recall-rating { border: 1px solid var(--lesson-accent); border-radius: 12px; background: transparent; color: var(--lesson-accent); padding: 11px 14px; cursor: pointer; font-weight: 650; font-size: .8rem; }

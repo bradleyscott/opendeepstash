@@ -89,14 +89,22 @@ test('builds an extractive lesson with concise one-idea cards and provenance', (
   assert.equal(ideaCards[1].kicker, `Idea 2 of ${ideaCards.length}`);
 
   const recall = lesson.pages.at(-1).recall;
-  assert.equal(lesson.pages.at(-1).title, 'Fill in the gaps');
+  assert.equal(lesson.pages.at(-1).title, 'Check yourself');
   assert.equal(recall.revealText, lesson.pages[0].lead);
   assert.ok(recall.items.length >= 1 && recall.items.length <= 2);
-  for (const item of recall.items) {
-    assert.ok(item.prompt.includes('_____'));
-    assert.ok(item.prompt.includes(item.answer) === false);
-  }
+  assert.equal(recall.items[0].type, 'cloze');
   assert.equal(recall.items[0].answer, 'Confirmation bias');
+  for (const item of recall.items) {
+    if (item.type === 'cloze') {
+      assert.ok(item.prompt.includes('_____'));
+      assert.ok(item.prompt.includes(item.answer) === false);
+    } else {
+      assert.equal(item.type, 'choice');
+      assert.ok(item.options.includes(item.answer));
+      assert.equal(item.options[item.correct], item.answer);
+    }
+  }
+  assert.ok(recall.items.some((item) => item.type === 'choice'));
 });
 
 test('splits sentences without breaking common abbreviations', () => {

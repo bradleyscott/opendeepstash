@@ -1,6 +1,7 @@
 import { QueueClient } from '@vercel/queue';
 import { VercelBlobCatalogRepository } from '../src/catalog/vercel-blob-repository.js';
 import { ingestStatsNz } from '../src/ingestion/stats-nz.js';
+import { ingestWebSources } from '../src/ingestion/web-sources.js';
 import { ingestWikipedia } from '../src/ingestion/wikipedia.js';
 import { runReplenishmentJob } from '../src/replenishment/service.js';
 import { VercelBlobIngestionStateStore } from '../src/state/vercel-blob-store.js';
@@ -13,8 +14,13 @@ async function wikipediaAdapter(deps) {
     ...deps,
     write: true,
     cacheDir: null,
-    maxCandidates: Math.min(requested, 20),
+    // Leave room for the other allowlisted sources in each refill.
+    maxCandidates: Math.min(Math.max(4, Math.ceil(requested * 0.45)), 10),
   });
+}
+
+async function webSourcesAdapter(deps) {
+  return ingestWebSources({ ...deps, write: true, cacheDir: null });
 }
 
 async function statsNzAdapter(deps) {
@@ -32,7 +38,7 @@ async function processReplenishment(message) {
   const result = await runReplenishmentJob({
     stateStore,
     catalogRepository,
-    adapters: [wikipediaAdapter, statsNzAdapter],
+    adapters: [wikipediaAdapter, webSourcesAdapter, statsNzAdapter],
     request: message,
   });
   console.log('Content replenishment result', JSON.stringify({

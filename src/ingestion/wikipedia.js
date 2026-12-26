@@ -3,7 +3,14 @@ import { readFile } from 'node:fs/promises';
 import { readCatalogLessons, writeCatalog } from '../catalog/store.js';
 import { mergeLessons } from '../catalog/merge.js';
 import { FileIngestionStateStore } from '../state/file-store.js';
+import { buildConciseCard, MAX_IDEA_CARDS } from './cards.js';
 import { fetchJson } from './http.js';
+import { buildRecallItems } from './prompts.js';
+import { stripHtml, truncateText } from './text.js';
+
+export { buildConciseCard } from './cards.js';
+export { buildClozeItem, buildRecallItems } from './prompts.js';
+export { splitSourceSentences } from './text.js';
 
 const API_URL = 'https://en.wikipedia.org/w/api.php';
 export const PRESENTATION_VERSION = 5;
@@ -36,38 +43,6 @@ const SEVERE_MAINTENANCE = [
 ];
 const STATE_PREFIX = `wikipedia:v${PRESENTATION_VERSION}`;
 const ACCENTS = ['coral', 'blue', 'green', 'violet', 'gold', 'sand'];
-const CARD_MAX_LEAD = 320;
-const CARD_MAX_SUPPORT = 190;
-const CARD_MAX_TOTAL = 520;
-const MAX_IDEA_CARDS = 4;
-const MAX_RECALL_ITEMS = 2;
-const SENTENCE_STARTERS = new Set([
-  'The', 'A', 'An', 'In', 'On', 'At', 'By', 'For', 'From', 'After', 'Before', 'During',
-  'When', 'While', 'Although', 'However', 'But', 'And', 'As', 'If', 'It', 'Its', 'He',
-  'She', 'They', 'Their', 'His', 'Her', 'This', 'That', 'These', 'Those', 'There', 'Then',
-]);
-const ABBREVIATIONS = new Set([
-  'mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'st', 'mt', 'ft', 'rev', 'hon', 'gen', 'col',
-  'lt', 'sgt', 'capt', 'cmdr', 'adm', 'gov', 'sen', 'rep', 'pres', 'supt', 'viz', 'cf', 'al',
-  'fig', 'figs', 'eq', 'eqs', 'no', 'nos', 'vol', 'vols', 'pp', 'p', 'ch', 'chap', 'sec', 'ed',
-  'eds', 'trans', 'ca', 'approx', 'inc', 'ltd', 'co', 'corp', 'dept', 'univ', 'assn', 'bros',
-  'vs', 'v', 'etc', 'e.g', 'i.e',
-]);
-const MONTH_ABBREVIATIONS = new Set([
-  'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec',
-]);
-const PHRASE_CONNECTORS = new Set(['of', 'the', 'and', 'de', 'del', 'la', 'le', 'van', 'von', 'der', 'for', 'in', 'on', 'at', 'to', 'da', 'di']);
-const CLOZE_STOPWORDS = new Set([
-  'about', 'above', 'after', 'again', 'against', 'almost', 'along', 'already', 'also', 'although',
-  'among', 'another', 'around', 'because', 'became', 'become', 'becomes', 'before', 'being', 'below',
-  'between', 'both', 'cannot', 'could', 'during', 'each', 'either', 'every', 'first', 'from', 'further',
-  'have', 'having', 'here', 'into', 'itself', 'just', 'least', 'less', 'little', 'many', 'might',
-  'more', 'most', 'much', 'must', 'never', 'often', 'only', 'other', 'others', 'over', 'perhaps',
-  'rather', 'really', 'same', 'should', 'since', 'some', 'still', 'such', 'than', 'that', 'their',
-  'theirs', 'them', 'then', 'there', 'these', 'they', 'this', 'those', 'though', 'through', 'under',
-  'until', 'upon', 'very', 'were', 'what', 'when', 'where', 'whether', 'which', 'while', 'with',
-  'within', 'without', 'would', 'your',
-]);
 
 export async function ingestWikipedia({
   manifestPath = 'content/initial-sources.json',
@@ -431,27 +406,6 @@ function metadataValue(entry) {
   return typeof entry?.value === 'string' ? entry.value : '';
 }
 
-function stripHtml(value) {
-  return String(value || '')
-    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0*39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(Number.parseInt(code, 16)))
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function truncateText(value, limit) {
-  if (!value || value.length <= limit) return value || '';
-  return `${value.slice(0, limit - 1).replace(/\s+\S*$/, '')}…`;
-}
-
 export function evaluateWikipediaQuality(page) {
   const categories = (page.categories || []).map((category) => category.title);
   if (page.pageprops?.disambiguation !== undefined) return { skipReason: 'Disambiguation page' };
@@ -493,9 +447,9 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
   const recallItems = buildRecallItems(pages, { lessonTitle: page.title });
   pages.push({
     kicker: 'Recall',
-    title: 'Fill in the gaps',
+    title: 'Check yourself',
     recall: {
-      prompt: 'Without looking back, recall the missing terms from these source sentences.',
+      prompt: 'Without looking back, try these quick checks from the source.',
       answerLabel: 'Reveal answers',
       items: recallItems,
       revealText: recallText,
@@ -544,225 +498,12 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
         'Retrieved plaintext with wiki section headings from the MediaWiki API',
         'Selected up to four short ideas from the introduction and early substantive sections',
         'Kept one lead sentence and at most one short supporting sentence per card without changing wording',
-        'Blanked key terms in up to two unchanged source sentences for deterministic self-recall',
+        'Blanked key terms and added a source-matching multiple-choice check for deterministic self-recall',
         ...(attachedImages.length ? [`Attached ${attachedImages.length} section image${attachedImages.length === 1 ? '' : 's'} from Wikimedia Commons with creator, license, and source metadata`] : []),
       ],
     },
     pages,
   };
-}
-
-export function splitSourceSentences(paragraphs) {
-  const text = paragraphs.join(' ').replace(/\s+/g, ' ').trim();
-  if (!text) return [];
-
-  const sentences = [];
-  let start = 0;
-  for (let index = 0; index < text.length; index += 1) {
-    const character = text[index];
-    if (character !== '.' && character !== '!' && character !== '?') continue;
-    let end = index + 1;
-    while (end < text.length && /["'”’)\]]/.test(text[end])) end += 1;
-    if (end >= text.length || !/\s/.test(text[end])) continue;
-    if (character === '.') {
-      if (text[index + 1] === '.') continue;
-      if (text[index - 1] !== '.' && isAbbreviationAt(text, index)) continue;
-    }
-    let next = end;
-    while (next < text.length && /\s/.test(text[next])) next += 1;
-    if (next < text.length && /[a-z]/.test(text[next])) continue;
-    const sentence = text.slice(start, end).trim();
-    if (sentence) sentences.push(sentence);
-    start = end;
-  }
-  const rest = text.slice(start).trim();
-  if (rest) sentences.push(rest);
-  return sentences;
-}
-
-function isAbbreviationAt(text, periodIndex) {
-  let tokenStart = periodIndex;
-  while (tokenStart > 0 && /[A-Za-z.'’]/.test(text[tokenStart - 1])) tokenStart -= 1;
-  const token = text.slice(tokenStart, periodIndex + 1);
-  if (!/[A-Za-z]/.test(token)) return false;
-
-  const raw = token.slice(0, -1).replace(/[’']/g, "'").toLowerCase();
-  const nextWord = nextWordAfter(text, periodIndex + 1);
-
-  if (/^[a-z]$/.test(raw)) return true;
-  if (MONTH_ABBREVIATIONS.has(raw)) return /^\d/.test(nextWord);
-  if (raw.includes('.')) {
-    if (['e.g', 'i.e', 'vs', 'cf', 'viz', 'approx', 'ca'].includes(raw)) return true;
-    return !SENTENCE_STARTERS.has(nextWord);
-  }
-  if (['etc', 'inc', 'ltd', 'co', 'corp', 'jr', 'sr'].includes(raw)) {
-    return !SENTENCE_STARTERS.has(nextWord);
-  }
-  return ABBREVIATIONS.has(raw);
-}
-
-function nextWordAfter(text, index) {
-  let cursor = index;
-  while (cursor < text.length && /[\s"'”’)\]]/.test(text[cursor])) cursor += 1;
-  const match = /^[A-Za-z0-9]+/.exec(text.slice(cursor));
-  return match ? match[0] : '';
-}
-
-export function buildConciseCard(section, pageTitle, index) {
-  const sentences = splitSourceSentences(section.paragraphs);
-  if (!sentences.length) return null;
-
-  const preferredLeadIndex = sentences.findIndex((sentence) => sentence.length >= 30 && sentence.length <= CARD_MAX_LEAD);
-  const leadIndex = preferredLeadIndex >= 0 ? preferredLeadIndex : 0;
-  let lead = sentences[leadIndex];
-  let excerpted = false;
-  if (lead.length > CARD_MAX_LEAD) {
-    const cut = lead.slice(0, CARD_MAX_LEAD - 1);
-    const boundary = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('; '), cut.lastIndexOf(', '), cut.lastIndexOf(' '));
-    lead = `${cut.slice(0, boundary > CARD_MAX_LEAD * 0.5 ? boundary : cut.length).trim().replace(/[,;:.]$/, '')}…`;
-    excerpted = true;
-  }
-
-  let support = null;
-  for (let i = leadIndex + 1; i < sentences.length; i += 1) {
-    const candidate = sentences[i];
-    if (candidate.length >= 30
-      && candidate.length <= CARD_MAX_SUPPORT
-      && lead.length + candidate.length <= CARD_MAX_TOTAL) {
-      support = candidate;
-      break;
-    }
-  }
-
-  return {
-    title: index === 0 ? pageTitle : section.title,
-    lead,
-    text: support ? [support] : [],
-    sourceSection: section.title,
-    excerpted: excerpted || sentences.length > (support ? 2 : 1),
-  };
-}
-
-export function buildRecallItems(ideaCards, { limit = MAX_RECALL_ITEMS, lessonTitle = '' } = {}) {
-  const items = [];
-  const seenAnswers = new Set();
-  for (const card of ideaCards) {
-    if (!card?.lead || items.length >= limit) continue;
-    const item = buildClozeItem(card.lead, { lessonTitle: items.length === 0 ? lessonTitle : '' });
-    if (!item) continue;
-    const key = item.answer.toLowerCase();
-    if (seenAnswers.has(key)) continue;
-    seenAnswers.add(key);
-    items.push(item);
-  }
-  return items;
-}
-
-export function buildClozeItem(sentence, { lessonTitle = '' } = {}) {
-  if (typeof sentence !== 'string' || sentence.trim().length < 24) return null;
-  const text = sentence.trim();
-
-  const titleMatch = candidateLessonTitle(text, lessonTitle);
-  if (titleMatch) return makeCloze(text, titleMatch.start, titleMatch.end);
-
-  const year = /\b(?:1\d{3}|20\d{2})\b/.exec(text);
-  if (year && year[0].length <= 6) return makeCloze(text, year.index, year.index + year[0].length);
-
-  const measurement = /\b\d+(?:\.\d+)?\s?(?:%|km|kg|mg|ml|cm|mm|m|mi|ft|in|years?|days?|hours?|seconds?)\b/.exec(text);
-  if (measurement && measurement[0].length <= 18) {
-    return makeCloze(text, measurement.index, measurement.index + measurement[0].length);
-  }
-
-  const phrase = longestCapitalizedPhrase(text);
-  if (phrase) return makeCloze(text, phrase.start, phrase.end);
-
-  const word = longestContentWord(text);
-  if (word) return makeCloze(text, word.start, word.end);
-  return null;
-}
-
-function candidateLessonTitle(sentence, lessonTitle) {
-  if (!lessonTitle || lessonTitle.length < 3 || lessonTitle.length > 48) return null;
-  const escaped = lessonTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu');
-  const match = pattern.exec(sentence);
-  if (!match) return null;
-  if (sentence.trim().length <= match[0].length + 8) return null;
-  return { start: match.index, end: match.index + match[0].length };
-}
-
-function makeCloze(sentence, start, end) {
-  const answer = sentence.slice(start, end).trim();
-  if (!answer || answer.length < 2) return null;
-  const prompt = `${sentence.slice(0, start)}_____${sentence.slice(end)}`.replace(/\s+/g, ' ').trim();
-  return { prompt, answer };
-}
-
-function longestCapitalizedPhrase(sentence) {
-  const tokens = [];
-  const tokenPattern = /[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu;
-  for (const match of sentence.matchAll(tokenPattern)) {
-    tokens.push({ text: match[0], start: match.index, end: match.index + match[0].length });
-  }
-  let best = null;
-  for (let index = 1; index < tokens.length; index += 1) {
-    if (!isProperToken(tokens[index].text)) continue;
-    const parts = [tokens[index]];
-    let cursor = index;
-    while (cursor + 1 < tokens.length) {
-      const gap = sentence.slice(tokens[cursor].end, tokens[cursor + 1].start);
-      if (!/^\s+$/.test(gap)) break;
-      const next = tokens[cursor + 1];
-      if (isProperToken(next.text)) {
-        parts.push(next);
-        cursor += 1;
-        continue;
-      }
-      const after = tokens[cursor + 2];
-      if (PHRASE_CONNECTORS.has(next.text.toLowerCase()) && after && isProperToken(after.text)) {
-        parts.push(next, after);
-        cursor += 2;
-        continue;
-      }
-      break;
-    }
-    while (parts.length && !isProperToken(parts[parts.length - 1].text)) parts.pop();
-    if (!parts.length) continue;
-    const phrase = sentence.slice(parts[0].start, parts[parts.length - 1].end).trim();
-    const words = parts.filter((part) => !PHRASE_CONNECTORS.has(part.text.toLowerCase())).length;
-    if (phrase.length < 3 || phrase.length > 48 || words > 5) {
-      index = cursor;
-      continue;
-    }
-    if (!best || words > best.words || (words === best.words && phrase.length > best.phrase.length)) {
-      best = { start: parts[0].start, end: parts[parts.length - 1].end, phrase, words };
-    }
-    index = cursor;
-  }
-  if (best && best.words === 1 && best.phrase.length < 4) return null;
-  return best;
-}
-
-function isProperToken(token) {
-  if (!/^[A-Z][A-Za-z0-9'’.-]*$/.test(token)) return false;
-  if (SENTENCE_STARTERS.has(token)) return false;
-  return true;
-}
-
-function longestContentWord(sentence) {
-  let best = null;
-  const tokenPattern = /[\p{L}][\p{L}'’-]*/gu;
-  let index = 0;
-  for (const match of sentence.matchAll(tokenPattern)) {
-    const word = match[0];
-    if (index > 0 && word.length >= 5 && !CLOZE_STOPWORDS.has(word.toLowerCase())) {
-      if (!best || word.length > best.text.length) {
-        best = { text: word, start: match.index, end: match.index + word.length };
-      }
-    }
-    index += 1;
-  }
-  return best;
 }
 
 export function parseWikipediaSections(extract) {

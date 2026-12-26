@@ -59,7 +59,8 @@ The queue consumer and endpoint service logic are tested with in-memory and fake
 - Progressive generated-catalog loading in ranked batches when the learner gets close to the end, with catalog-index refresh for newly appended shards and low-water replenishment requests.
 - Concise source cards: up to four key-idea pages per lesson, each with a lead sentence and at most one short supporting sentence; full text remains available through continuous reading and the source link.
 - Wikipedia lead and section images when Wikimedia Commons reports a reusable license and creator, shown with credit, license, and file-page links.
-- Fill-in-the-gap self-recall cut deterministically from unchanged lesson sentences, followed by Again / Almost / Got it ratings.
+- Mixed deterministic self-recall checks cut from unchanged source material: fill-in-the-gap plus heading/sentence matching, followed by Again / Almost / Got it ratings.
+- Main-lane source variety beyond Wikipedia: NASA Space Place, USGS Water Science School, and NOAA Ocean Service lessons generated from allowlisted pages with explicit attribution and fail-closed extraction.
 - Data-table pages for data-oriented sources.
 - Topic diversity penalties and an adjustable exploration setting.
 - “Why this?” explanations, an inspectable learning profile, saved lessons, and full local reset.

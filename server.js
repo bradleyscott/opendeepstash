@@ -4,6 +4,7 @@ import { extname, resolve, sep } from 'node:path';
 import { createReplenishHandler } from './api/replenish.js';
 import { LocalCatalogRepository } from './src/catalog/local-repository.js';
 import { ingestStatsNz } from './src/ingestion/stats-nz.js';
+import { ingestWebSources } from './src/ingestion/web-sources.js';
 import { ingestWikipedia } from './src/ingestion/wikipedia.js';
 import { createReplenishService, runReplenishmentJob } from './src/replenishment/service.js';
 import { FileIngestionStateStore } from './src/state/file-store.js';
@@ -27,8 +28,12 @@ async function localWikipediaAdapter(deps) {
   return ingestWikipedia({
     ...deps,
     write: true,
-    maxCandidates: Math.min(requested, 20),
+    maxCandidates: Math.min(Math.max(4, Math.ceil(requested * 0.45)), 10),
   });
+}
+
+async function localWebSourcesAdapter(deps) {
+  return ingestWebSources({ ...deps, write: true });
 }
 
 async function localStatsNzAdapter(deps) {
@@ -46,7 +51,7 @@ const localService = createReplenishService({
       runReplenishmentJob({
         stateStore: localStateStore,
         catalogRepository: localCatalogRepository,
-        adapters: [localWikipediaAdapter, localStatsNzAdapter],
+        adapters: [localWikipediaAdapter, localWebSourcesAdapter, localStatsNzAdapter],
         request: payload,
       }).then((result) => {
         if (result.skipped) console.log(`Local replenishment skipped: ${result.reason}`);

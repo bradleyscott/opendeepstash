@@ -94,6 +94,7 @@ export async function runReplenishmentJob({
 
   const jobId = randomId();
   const startedAt = new Date(now()).toISOString();
+  const bufferedCatalog = createBufferedCatalogRepository(catalogRepository);
   try {
     await stateStore.set(STATE_KEYS.active, { jobId, startedAt }, { ttlSeconds: lockTtlSeconds });
     const results = [];
@@ -102,7 +103,7 @@ export async function runReplenishmentJob({
       const adapter = adapters[index];
       const source = adapter.name || `adapter-${index + 1}`;
       try {
-        const result = await adapter({ catalogRepository, stateStore, request });
+        const result = await adapter({ catalogRepository: bufferedCatalog, stateStore, request });
         const published = result?.published?.length ?? 0;
         publishedCount += published;
         results.push({ source, published, skipped: result?.skipped ?? [] });
@@ -123,4 +124,22 @@ export async function runReplenishmentJob({
     await stateStore.delete(STATE_KEYS.active);
     await stateStore.releaseLock(STATE_KEYS.lock, lockToken);
   }
+}
+
+function createBufferedCatalogRepository(repository) {
+  let cachedLessons = null;
+  return {
+    async readLessons() {
+      if (!cachedLessons) {
+        cachedLessons = typeof repository.readLessons === 'function' ? await repository.readLessons() : [];
+      }
+      return [...cachedLessons];
+    },
+    async publish(options) {
+      const next = Array.isArray(options?.lessons) ? [...options.lessons] : [];
+      const result = await repository.publish(options);
+      cachedLessons = next;
+      return result;
+    },
+  };
 }

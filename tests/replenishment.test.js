@@ -90,6 +90,36 @@ test('worker lock prevents overlap and isolates adapter failures', async () => {
   assert.deepEqual(await stateStore.get(STATE_KEYS.lastRun), summary);
 });
 
+test('keeps lessons published by earlier adapters when later adapters publish', async () => {
+  const stateStore = new MemoryIngestionStateStore();
+  const repository = {
+    lessons: [],
+    async readLessons() { return [...this.lessons]; },
+    async publish({ lessons }) { this.lessons = [...lessons]; return { lessonCount: lessons.length }; },
+  };
+  const summary = await runReplenishmentJob({
+    stateStore,
+    catalogRepository: repository,
+    adapters: [
+      async function firstAdapter({ catalogRepository }) {
+        const existing = await catalogRepository.readLessons();
+        const lesson = { id: 'first' };
+        await catalogRepository.publish({ lessons: [...existing, lesson] });
+        return { published: [lesson], skipped: [] };
+      },
+      async function secondAdapter({ catalogRepository }) {
+        const existing = await catalogRepository.readLessons();
+        assert.deepEqual(existing.map((lesson) => lesson.id), ['first']);
+        const lesson = { id: 'second' };
+        await catalogRepository.publish({ lessons: [...existing, lesson] });
+        return { published: [lesson], skipped: [] };
+      },
+    ],
+  });
+  assert.equal(summary.publishedCount, 2);
+  assert.deepEqual(repository.lessons.map((lesson) => lesson.id), ['first', 'second']);
+});
+
 test('replenish endpoint returns JSON status and rejects invalid input', async () => {
   const service = createReplenishService({
     stateStore: new MemoryIngestionStateStore(),

@@ -19,7 +19,7 @@ Current deployment: Vercel project `opendeepstash`, production URL <https://open
 - Run the app with `npm run dev`; there is no build step.
 - Keep vertical discovery separate from finite horizontal lessons. Never autoplay an unrelated lesson after a retrieval prompt.
 - Keep automatically generated source lessons digestible: at most four short key-idea cards, each with a section heading, one lead sentence, and at most one short supporting sentence; full source text belongs behind the source link or continuous-reading view.
-- Generated recall must stay deterministic and source-grounded: use fill-in-the-gap prompts cut from unchanged lesson sentences, not open-ended "explain it in your own words" prompts or AI-written questions.
+- Generated recall must stay deterministic and source-grounded: mix fill-in-the-gap prompts with source-matching multiple-choice checks cut from unchanged lesson headings or sentences; never use open-ended "explain it in your own words" prompts or AI-written questions.
 - Label generated idea cards from their source structure (for example, `Overview` and `Idea 2 of 4`), not with generic onboarding copy such as "Start here".
 - Swipe must always have visible button and keyboard alternatives. Preserve continuous reading, reduced motion, reflow, captions/transcripts, and inactive-panel accessibility.
 - Do not send behavioral events to a server by default. Profile inspect/reset/export and data portability are core features.
@@ -27,6 +27,8 @@ Current deployment: Vercel project `opendeepstash`, production URL <https://open
 ## Content and licensing
 
 - Application code is AGPL-3.0-or-later. Third-party lessons and assets retain their own rights.
+- Keep content variety across main-lane adapters: in addition to Wikipedia, ingest allowlisted HTML sources (NASA Space Place, USGS Water Science School, NOAA Ocean Service) through narrow host/path allowlists, source-specific content regions, and fail-closed extraction. Never scrape arbitrary links or republish third-party media.
+- Run multiple source adapters in one replenishment job through the buffered catalog repository so later adapters never overwrite lessons published earlier in the same job.
 - Every source and asset needs an exact canonical URL, creator, license/version, transformations, and review status. Do not treat public availability, an API, or an embed as permission to rehost or adapt.
 - Wikipedia lead and section images are optional extras: attach an image to a card only when Wikimedia Commons metadata gives a reusable license (CC0, public domain, CC BY, or CC BY-SA), a named creator, and a license link (the Commons file page for public-domain works without a license deed). Show each image remotely with its credit, license link, and Commons file page; fail closed on NC, ND, non-free, or missing metadata.
 - Keep public-domain/CC0/CC BY/CC BY-SA material in the main corpus. Isolate NC material and never mix incompatible SA/NC obligations into one derivative.

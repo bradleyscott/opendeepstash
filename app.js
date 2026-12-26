@@ -518,31 +518,68 @@ function renderRecall(recall, lesson) {
   }
 
   let excerpt = null;
+  let totalChoices = 0;
+  let answeredChoices = 0;
+  let hasCloze = false;
+  let clozeRevealed = true;
+
   if (items.length) {
     const list = document.createElement('ol');
     list.className = 'recall-list';
     for (const item of items) {
+      const type = item.type === 'choice' ? 'choice' : 'cloze';
       const entry = document.createElement('li');
       entry.className = 'recall-item';
-      const text = document.createElement('p');
-      text.className = 'recall-cloze';
-      appendClozePrompt(text, item.prompt, item.answer, false);
-      entry.append(text);
+      if (type === 'choice' && Array.isArray(item.options) && item.options.length) {
+        totalChoices += 1;
+        const prompt = document.createElement('p');
+        prompt.className = 'recall-cloze recall-choice-prompt';
+        prompt.textContent = item.prompt;
+        entry.append(prompt);
+        if (item.context) {
+          const context = document.createElement('blockquote');
+          context.className = 'recall-quote';
+          context.textContent = item.context;
+          entry.append(context);
+        }
+        const options = document.createElement('div');
+        options.className = 'recall-options';
+        item.options.forEach((optionText, optionIndex) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'recall-option';
+          button.textContent = optionText;
+          button.addEventListener('click', () => {
+            if (options.querySelector('button:disabled')) return;
+            [...options.children].forEach((option) => { option.disabled = true; });
+            const correct = optionIndex === item.correct;
+            button.classList.add(correct ? 'correct' : 'incorrect');
+            if (!correct && options.children[item.correct]) options.children[item.correct].classList.add('correct');
+            answeredChoices += 1;
+            updateResult();
+          });
+          options.append(button);
+        });
+        entry.append(options);
+      } else {
+        hasCloze = true;
+        const text = document.createElement('p');
+        text.className = 'recall-cloze';
+        appendClozePrompt(text, item.prompt, item.answer, false);
+        entry.append(text);
+      }
       list.append(entry);
     }
     wrapper.append(list);
+    clozeRevealed = !hasCloze;
   } else if (recall.revealText) {
+    clozeRevealed = false;
     excerpt = document.createElement('blockquote');
     excerpt.className = 'recall-excerpt';
     excerpt.textContent = recall.revealText;
     excerpt.hidden = true;
     wrapper.append(excerpt);
   }
-
-  const revealButton = document.createElement('button');
-  revealButton.type = 'button';
-  revealButton.className = 'secondary-button recall-reveal';
-  revealButton.textContent = recall.answerLabel || 'Reveal answers';
 
   const result = document.createElement('div');
   result.className = 'recall-result';
@@ -553,6 +590,14 @@ function renderRecall(recall, lesson) {
   const ratings = document.createElement('div');
   ratings.className = 'recall-ratings';
 
+  const updateResult = () => {
+    if (clozeRevealed && answeredChoices >= totalChoices) result.hidden = false;
+  };
+
+  const revealButton = document.createElement('button');
+  revealButton.type = 'button';
+  revealButton.className = 'secondary-button recall-reveal';
+  revealButton.textContent = recall.answerLabel || 'Reveal answers';
   revealButton.addEventListener('click', () => {
     if (items.length) {
       wrapper.querySelectorAll('.cloze-blank').forEach((blank) => {
@@ -562,9 +607,11 @@ function renderRecall(recall, lesson) {
       });
     }
     if (excerpt) excerpt.hidden = false;
-    result.hidden = false;
+    clozeRevealed = true;
     revealButton.hidden = true;
+    updateResult();
   });
+  if (!hasCloze && items.length) revealButton.hidden = true;
 
   for (const rating of ['Again', 'Almost', 'Got it']) {
     const button = document.createElement('button');
@@ -815,11 +862,28 @@ function openReading(lesson) {
         section.append(prompt);
       }
       if (Array.isArray(page.recall.items) && page.recall.items.length) {
-        const list = document.createElement('ul');
+        const list = document.createElement('ol');
         list.className = 'reading-recall-list';
         for (const item of page.recall.items) {
           const entry = document.createElement('li');
-          appendClozePrompt(entry, item.prompt, item.answer, true);
+          if (item.type === 'choice') {
+            const prompt = document.createElement('p');
+            prompt.className = 'recall-choice-prompt';
+            prompt.textContent = item.prompt;
+            entry.append(prompt);
+            if (item.context) {
+              const context = document.createElement('blockquote');
+              context.className = 'recall-quote';
+              context.textContent = item.context;
+              entry.append(context);
+            }
+            const answer = document.createElement('p');
+            answer.className = 'reading-recall-answer';
+            answer.textContent = `Answer: ${item.answer}`;
+            entry.append(answer);
+          } else {
+            appendClozePrompt(entry, item.prompt, item.answer, true);
+          }
           list.append(entry);
         }
         section.append(list);
