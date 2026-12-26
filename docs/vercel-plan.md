@@ -229,7 +229,9 @@ Netlify remains a fallback because the endpoint contract is provider-neutral. On
 - **Storage:** one connected public Vercel Blob store, `opendeepstash-catalog`; `BLOB_READ_WRITE_TOKEN` is injected automatically for all environments.
 - **State:** Blob state objects under `state/`; no Upstash resource is required for this single-user deployment.
 - **Protection:** Vercel Authentication/SSO protection is disabled for public access.
-- **Git automation:** the Vercel GitHub integration is not installed for this team yet, so pushes do not auto-deploy until that integration is connected. The current production deployment is from commit `0638832`.
+- **Git automation:** the Vercel GitHub integration is not installed for this team yet, so pushes do not auto-deploy until that integration is connected. The current production deployment is from commit `23ed22e`.
+- **Queue topic:** production uses `content-replenish-v2`; the earlier `content-replenish` topic was retired after it remained bound to an old deployment.
+- **Catalog seeding:** the first production worker run published 7 lessons to Blob; a prior retry completed 19 more, so the public feed now loads the generated Blob catalog.
 - **Ignore-rule gotcha:** `.vercelignore` entries must be root-anchored (for example `/catalog/`), not bare `catalog/`, because a bare pattern also excludes `src/catalog/` from browser and Function bundles.
 
 ## 10. Upgrade triggers
