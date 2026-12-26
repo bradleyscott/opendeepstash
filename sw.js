@@ -1,4 +1,4 @@
-const CACHE = 'openlearn-prototype-v2';
+const CACHE = 'openlearn-prototype-v3';
 const ASSETS = [
   '/',
   '/index.html',

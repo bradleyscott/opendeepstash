@@ -30,6 +30,7 @@ function createDefaultService() {
   const stateStore = new UpstashIngestionStateStore({ redis: Redis.fromEnv() });
   return createReplenishService({
     stateStore,
+    cooldownSeconds: Number(process.env.REPLENISH_COOLDOWN_SECONDS || 300),
     enqueue: (payload, options) => send(REPLENISH_TOPIC, payload, options),
   });
 }

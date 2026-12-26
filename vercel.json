@@ -1,5 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/catalog/index.json",
+      "destination": "/api/catalog-index"
+    }
+  ],
   "functions": {
     "api/replenish.js": {
       "maxDuration": 10

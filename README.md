@@ -6,9 +6,10 @@ This is a working interaction prototype, not a production learning platform. It 
 
 ## Run
 
-Requires a current Node.js version. There are no packages to install and no build step.
+Requires Node.js 20 or newer. Install dependencies once, then start the local server:
 
 ```sh
+npm install
 npm run dev
 ```
 
@@ -23,24 +24,36 @@ npm test
 Generated catalog files are written to `catalog/` and intentionally ignored by Git. The browser falls back to the bundled demo lessons when no generated catalog exists.
 
 ```sh
-# Fetch and validate the configured Wikipedia seeds
+# Advance Wikipedia discovery and merge new lessons into the local catalog
 npm run ingest:wikipedia
 
-# Build all available sources (Stats NZ is skipped if its key is absent)
+# Run all available sources (Stats NZ is skipped if its key is absent)
 npm run ingest
 
 # Optional live Stats NZ ingestion: set the key in your environment first
 STATS_NZ_API_KEY=... npm run ingest:stats-nz
 ```
 
+Wikipedia ingestion now walks allowlisted Featured-article category pages using a persisted cursor in `.cache/ingestion-state.json`. It skips already published/rejected titles, merges new lessons into the existing catalog, and publishes in deterministic 20-lesson shards. Running the command again advances to new material instead of rebuilding the same lessons.
+
 Create a Stats NZ subscription key at <https://portal.apis.stats.govt.nz/how-to-subscribe>. Keys are read only from `STATS_NZ_API_KEY`, never written into catalog files or browser code. See `.env.example` for the expected variable name. The configured Stats NZ query comes from the official Aotearoa Data Explorer API guide and can be replaced with filtered Developer API URLs in `content/stats-nz-series.json`.
+
+## Consumption-triggered replenishment
+
+The PWA tracks remaining unseen lessons locally. When eight or fewer remain, it asks for another catalog shard, or sends a profile-free `POST /api/replenish` with `{ requestedCount, reason }`. It never sends its topic profile, history, or recommendation state.
+
+- **Local development:** `npm run dev` serves `/api/replenish` and runs the replenishment job in-process. Progress is logged in the terminal; a completed batch updates `catalog/` and `.cache/ingestion-state.json`.
+- **Vercel:** `api/replenish.js` checks cooldown/active locks in Upstash and publishes a `content-replenish` Queue message; `api/ingest-worker.js` consumes the job, runs the source adapters, and writes immutable shards plus `index.json` to public Vercel Blob. `api/catalog-index.js` exists only to serve the uncached index through the `/catalog/index.json` rewrite; shards are fetched directly from Blob.
+- **State:** Upstash keys hold cursors, published/rejected IDs, locks, and the last job summary. No learner data is stored there.
+
+The queue consumer and endpoint service logic are tested with in-memory stores. A live Vercel deployment still requires project/Blob/Upstash setup and environment variables from `docs/vercel-plan.md`.
 
 ## What works
 
 - Vertical, snap-based lesson feed with nested horizontal lesson pages.
 - Short video, CSS/SVG motion lessons, paginated explanations, quizzes, and an interactive compound-growth model.
 - Local personalization from topic choices, saves, “more/less,” completion, bounded dwell time, skips, quiz/recall results, and self-rated recall confidence.
-- Progressive generated-catalog loading in ranked batches when the learner gets close to the end; validated source lessons fall back to bundled demos when no catalog exists.
+- Progressive generated-catalog loading in ranked batches when the learner gets close to the end, with catalog-index refresh for newly appended shards and low-water replenishment requests.
 - Data-table pages and source-excerpt self-recall with Again / Almost / Got it.
 - Topic diversity penalties and an adjustable exploration setting.
 - “Why this?” explanations, an inspectable learning profile, saved lessons, and full local reset.
@@ -56,10 +69,14 @@ The NASA video and poster require a network connection. Streaming the video cont
 - `app.js` — rendering, interaction, local event capture, and persistence.
 - `lessons.js` — six demo lessons with per-lesson source and rights metadata.
 - `recommender.js` — pure, tested content-based ranking and profile updates.
-- `catalog-client.js` — progressive, validated catalog shard client.
-- `src/catalog/` — lesson schema and atomic static-catalog writer.
-- `src/ingestion/` — HTTP cache/retry helpers and Wikipedia/Stats NZ adapters.
+- `catalog-client.js` — progressive, validated catalog shard client with index refresh.
+- `src/catalog/` — lesson schema, merge helper, catalog builder, local repository, and Vercel Blob repository.
+- `src/ingestion/` — HTTP cache/retry helpers and cursor-based Wikipedia/Stats NZ adapters.
+- `src/state/` — memory, file, and Upstash ingestion state stores.
+- `src/replenishment/` — refill request validation/deduplication and locked worker runner.
+- `api/` — Vercel Node Functions: `/api/replenish`, queue consumer `ingest-worker.js`, and catalog index proxy.
 - `scripts/` — ingestion entry points.
+- `vercel.json` — Vercel rewrite, Function limits, bundled content files, and Queue trigger.
 - `sw.js` — offline shell cache.
 - `tests/recommender.test.js` — recommendation behavior tests.
 - `docs/initial-sources.md` — curated global and New Zealand source pack, rights lanes, guardrails, and starter items.

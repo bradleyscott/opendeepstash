@@ -4,6 +4,9 @@ import { applySignal, cleanProfile, describeScore, emptyProfile, rankLessons } f
 
 const PROFILE_KEY = 'openlearn.profile.v1';
 const SAVED_KEY = 'openlearn.saved.v1';
+const LOW_WATER_UNSEEN = 8;
+const REFILL_COOLDOWN_MS = 5 * 60 * 1000;
+const CATALOG_REFRESH_THROTTLE_MS = 15 * 1000;
 const feed = document.querySelector('#feed');
 const template = document.querySelector('#lesson-template');
 const toast = document.querySelector('#toast');
@@ -20,6 +23,9 @@ let saved = loadSaved();
 let lessonCatalog = [...demoLessons];
 let catalogClient = null;
 let loadingMore = false;
+let replenishRequestedAt = 0;
+let lastCatalogRefreshAt = 0;
+let replenishPollTimer = null;
 let activeView = null;
 let toastTimer;
 const sessionSignals = new Set();
@@ -482,25 +488,81 @@ async function initializeCatalog() {
   }
 }
 
-async function maybeLoadMore(lesson) {
-  if (!catalogClient || loadingMore || !catalogClient.hasMore) return;
-  const articles = [...feed.querySelectorAll('.lesson')];
-  const activeIndex = articles.findIndex((article) => article.dataset.lessonId === lesson.id);
-  if (activeIndex < 0 || activeIndex < articles.length - 3) return;
-
+async function loadCatalogBatch({ refresh = false, announce = true } = {}) {
+  if (!catalogClient || loadingMore) return [];
   loadingMore = true;
   try {
-    const { lessons: newLessons } = await catalogClient.nextBatch();
+    const { lessons: newLessons } = await catalogClient.nextBatch({ refresh });
     if (newLessons.length) {
       lessonCatalog = [...lessonCatalog, ...newLessons];
       appendLessons(rankLessons(newLessons, profile));
-      showToast(`${newLessons.length} more lessons loaded`);
+      if (announce) showToast(`${newLessons.length} more lessons loaded`);
     }
+    return newLessons;
   } catch {
-    showToast('Could not load more lessons. Your current feed is still available.');
+    if (announce) showToast('Could not load more lessons. Your current feed is still available.');
+    return [];
   } finally {
     loadingMore = false;
   }
+}
+
+async function maybeLoadMore(lesson) {
+  if (!catalogClient || loadingMore) return;
+  const articles = [...feed.querySelectorAll('.lesson')];
+  const activeIndex = articles.findIndex((article) => article.dataset.lessonId === lesson.id);
+  if (activeIndex < 0) return;
+  const remaining = articles.length - activeIndex - 1;
+  if (remaining > LOW_WATER_UNSEEN) return;
+
+  if (catalogClient.hasMore) {
+    await loadCatalogBatch();
+    return;
+  }
+
+  const now = Date.now();
+  if (!lastCatalogRefreshAt || now - lastCatalogRefreshAt >= CATALOG_REFRESH_THROTTLE_MS) {
+    lastCatalogRefreshAt = now;
+    const refreshed = await loadCatalogBatch({ refresh: true, announce: false });
+    if (refreshed.length) {
+      showToast(`${refreshed.length} more lessons loaded`);
+      return;
+    }
+  }
+
+  if (now - replenishRequestedAt < REFILL_COOLDOWN_MS) return;
+  replenishRequestedAt = now;
+  if (await requestReplenishment()) scheduleCatalogRefresh();
+}
+
+async function requestReplenishment() {
+  try {
+    const response = await fetch('/api/replenish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestedCount: 20, reason: 'low-buffer' }),
+    });
+    if (!response.ok) return false;
+    const result = await response.json().catch(() => ({}));
+    if (result.queued) showToast('More lessons requested');
+    else if (result.reason === 'active') showToast('More lessons are already being prepared');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function scheduleCatalogRefresh(attempt = 1) {
+  if (replenishPollTimer) return;
+  replenishPollTimer = setTimeout(async () => {
+    replenishPollTimer = null;
+    const refreshed = await loadCatalogBatch({ refresh: true, announce: false });
+    if (refreshed.length) {
+      showToast(`${refreshed.length} more lessons loaded`);
+      return;
+    }
+    if (attempt < 2) scheduleCatalogRefresh(attempt + 1);
+  }, attempt === 1 ? 8000 : 20000);
 }
 
 function finishActiveView() {

@@ -1,6 +1,6 @@
 # Vercel deployment plan
 
-**Status:** planned; not deployed yet  
+**Status:** critical-path implementation in progress; not deployed yet. Implemented: Vercel Blob/Upstash adapters, persistent discovery cursor, local + Vercel replenish endpoint logic, queue worker, catalog-index proxy, and PWA low-water trigger. Remaining: live project/resource setup, deployment verification, scheduled prewarm, and further source adapters.  
 **Primary target:** Vercel Hobby  
 **Fallback target:** Netlify Free credit plan  
 **Scope:** personal, non-commercial use while on free plans
@@ -81,11 +81,11 @@ Do not rely on the local `.cache/` directory in production.
 
 ### Catalog URLs
 
-The PWA currently calls relative paths under `/catalog/`. For the deployed app:
+The PWA keeps requesting `/catalog/index.json` (or `/catalog/shard-*.json` in local mode). For the deployed app:
 
-- Keep catalog URLs in one configurable `CATALOG_BASE_URL`.
-- Point `CatalogClient` at the public Blob base URL (or a generated static config file produced at deployment time).
-- Do not proxy every shard through a Function; static/public Blob delivery is the default to stay inside free-plan allowances.
+- Set `CATALOG_PUBLIC_BASE_URL` to the public Blob catalog base, including the `/catalog` path. Blob uploads use store-relative paths under `CATALOG_BLOB_PREFIX` (default `catalog`).
+- `vercel.json` rewrites `/catalog/index.json` to the tiny `/api/catalog-index` Function, which reads the Blob index and returns it uncached. Blob shard references are absolute public Blob URLs.
+- Do not proxy every shard through a Function; direct public Blob delivery stays inside free-plan allowances.
 - Keep shard filenames immutable. `index.json` is the only mutable catalog object.
 
 ## 4. Replenishment endpoint and worker
@@ -186,6 +186,8 @@ Set these in Vercel project settings, never in Git:
 
 ```text
 BLOB_READ_WRITE_TOKEN
+CATALOG_PUBLIC_BASE_URL       # full public Blob URL for the catalog folder, ending in /catalog
+CATALOG_BLOB_PREFIX           # optional store-relative prefix; default: catalog
 UPSTASH_REDIS_REST_URL
 UPSTASH_REDIS_REST_TOKEN
 STATS_NZ_API_KEY

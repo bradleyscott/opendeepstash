@@ -1,6 +1,12 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
+import { createReplenishHandler } from './api/replenish.js';
+import { LocalCatalogRepository } from './src/catalog/local-repository.js';
+import { ingestStatsNz } from './src/ingestion/stats-nz.js';
+import { ingestWikipedia } from './src/ingestion/wikipedia.js';
+import { createReplenishService, runReplenishmentJob } from './src/replenishment/service.js';
+import { FileIngestionStateStore } from './src/state/file-store.js';
 
 const root = process.cwd();
 const port = Number(process.env.PORT || 4173);
@@ -13,11 +19,54 @@ const types = {
   '.webmanifest': 'application/manifest+json',
 };
 
+const localStateStore = new FileIngestionStateStore({ path: '.cache/ingestion-state.json' });
+const localCatalogRepository = new LocalCatalogRepository({ outputDir: 'catalog' });
+
+async function localWikipediaAdapter(deps) {
+  const requested = deps.request?.requestedCount ?? 20;
+  return ingestWikipedia({
+    ...deps,
+    write: true,
+    maxCandidates: Math.min(requested, 20),
+  });
+}
+
+async function localStatsNzAdapter(deps) {
+  if (!process.env.STATS_NZ_API_KEY) {
+    return { published: [], skipped: [{ title: 'Stats NZ', reason: 'Skipped: STATS_NZ_API_KEY is not set' }] };
+  }
+  return ingestStatsNz({ ...deps, write: true, apiKey: process.env.STATS_NZ_API_KEY });
+}
+
+const localService = createReplenishService({
+  stateStore: localStateStore,
+  cooldownSeconds: Number(process.env.REPLENISH_COOLDOWN_SECONDS || 300),
+  enqueue: async (payload) => {
+    setImmediate(() => {
+      runReplenishmentJob({
+        stateStore: localStateStore,
+        catalogRepository: localCatalogRepository,
+        adapters: [localWikipediaAdapter, localStatsNzAdapter],
+        request: payload,
+      }).then((result) => {
+        if (result.skipped) console.log(`Local replenishment skipped: ${result.reason}`);
+        else console.log(`Local replenishment finished: ${result.publishedCount} lesson(s) published`);
+      }).catch((error) => console.error('Local replenishment failed', error));
+    });
+    return `local-${payload.requestId}`;
+  },
+});
+const localReplenishHandler = createReplenishHandler({ getService: () => localService });
+
 createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-    const filePath = resolve(root, `.${pathname === '/' ? '/index.html' : pathname}`);
+    if (pathname === '/api/replenish') {
+      await localReplenishHandler(request, response);
+      return;
+    }
 
+    const filePath = resolve(root, `.${pathname === '/' ? '/index.html' : pathname}`);
     if (!filePath.startsWith(`${root}${sep}`)) {
       response.writeHead(403).end('Forbidden');
       return;

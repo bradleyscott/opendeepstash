@@ -73,3 +73,35 @@ test('fails cleanly when the generated catalog is unavailable', async () => {
   const client = new CatalogClient({ fetchImpl: fetchCatalog({}) });
   await assert.rejects(client.nextBatch(), /HTTP 404/);
 });
+
+test('refreshes the index and loads shards appended after exhaustion', async () => {
+  let phase = 1;
+  const fetchImpl = async (url) => {
+    if (url === '/catalog/index.json') {
+      const index = phase === 1
+        ? { version: 1, firstShard: '/catalog/one.json', shards: [{ url: '/catalog/one.json' }] }
+        : {
+            version: 1,
+            firstShard: '/catalog/one.json',
+            shards: [{ url: '/catalog/one.json' }, { url: '/catalog/two.json' }],
+          };
+      return { ok: true, json: async () => index };
+    }
+    if (url === '/catalog/one.json') {
+      return { ok: true, json: async () => ({ version: 1, index: 1, lessons: [lesson('first')], nextShard: null }) };
+    }
+    if (url === '/catalog/two.json') {
+      return { ok: true, json: async () => ({ version: 1, index: 2, lessons: [lesson('later')], nextShard: null }) };
+    }
+    return { ok: false, status: 404 };
+  };
+
+  const client = new CatalogClient({ fetchImpl });
+  assert.deepEqual((await client.nextBatch()).lessons.map((item) => item.id), ['first']);
+  assert.deepEqual((await client.nextBatch()).lessons, []);
+  assert.equal(client.hasMore, false);
+
+  phase = 2;
+  assert.deepEqual((await client.nextBatch({ refresh: true })).lessons.map((item) => item.id), ['later']);
+  assert.equal(client.hasMore, false);
+});
