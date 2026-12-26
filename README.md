@@ -72,8 +72,9 @@ The NASA video and poster require a network connection. Streaming the video cont
 - `app.js` — rendering, interaction, local event capture, and persistence.
 - `lessons.js` — six demo lessons with per-lesson source and rights metadata.
 - `recommender.js` — pure, tested content-based ranking and profile updates.
+- `catalog-schema.js` — browser-safe lesson schema validator shared by client and server.
 - `catalog-client.js` — progressive, validated catalog shard client with index refresh.
-- `src/catalog/` — lesson schema, merge helper, catalog builder, local repository, and Vercel Blob repository.
+- `src/catalog/` — merge helper, catalog builder, local repository, and Vercel Blob repository.
 - `src/ingestion/` — HTTP cache/retry helpers and cursor-based Wikipedia/Stats NZ adapters.
 - `src/state/` — memory, file, Vercel Blob, and optional Upstash ingestion state stores.
 - `src/replenishment/` — refill request validation/deduplication and locked worker runner.

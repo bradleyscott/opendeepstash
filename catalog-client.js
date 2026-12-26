@@ -1,4 +1,4 @@
-import { CATALOG_VERSION, validateLesson } from './src/catalog/schema.js';
+import { CATALOG_VERSION, validateLesson } from './catalog-schema.js';
 
 export class CatalogClient {
   constructor({ indexUrl = '/catalog/index.json', fetchImpl = fetch, seenIds = [] } = {}) {

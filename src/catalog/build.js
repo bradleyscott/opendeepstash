@@ -1,4 +1,4 @@
-import { assertValidLessons, CATALOG_VERSION } from './schema.js';
+import { assertValidLessons, CATALOG_VERSION } from '../../catalog-schema.js';
 
 export function buildCatalog({ lessons, shardSize = 20, generatedAt = new Date().toISOString(), basePath = '/catalog' }) {
   assertValidLessons(lessons);

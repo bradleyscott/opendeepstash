@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertValidLessons, validateLesson } from '../src/catalog/schema.js';
+import { assertValidLessons, validateLesson } from '../catalog-schema.js';
 import { writeCatalog } from '../src/catalog/store.js';
 
 function lesson(id = 'wikipedia-123') {

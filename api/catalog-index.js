@@ -1,5 +1,14 @@
 import { get } from '@vercel/blob';
 
+const EMPTY_INDEX = {
+  version: 1,
+  generatedAt: null,
+  lessonCount: 0,
+  shardCount: 0,
+  firstShard: null,
+  shards: [],
+};
+
 export function createCatalogIndexHandler({
   getImpl = get,
   getPath = () => `${process.env.CATALOG_BLOB_PREFIX || 'catalog'}/index.json`,
@@ -13,11 +22,9 @@ export function createCatalogIndexHandler({
     }
     try {
       const result = await getImpl(getPath(), { access: 'public', useCache: false });
-      if (!result || result.statusCode !== 200) {
-        sendJson(res, 404, { error: 'Catalog index is unavailable' });
-        return;
-      }
-      const body = await new Response(result.stream).text();
+      const body = result && result.statusCode === 200
+        ? await new Response(result.stream).text()
+        : JSON.stringify(EMPTY_INDEX);
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.setHeader('Cache-Control', 'no-store');

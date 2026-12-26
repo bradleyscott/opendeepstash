@@ -42,8 +42,16 @@ test('reads the catalog index directly from the Blob store without caching it', 
   assert.equal(result.body, '{"version":1,"shards":[]}');
 });
 
-test('returns 404 when no catalog index has been published', async () => {
+test('returns an empty valid index before the first catalog is published', async () => {
   const handler = createCatalogIndexHandler({ getImpl: async () => null });
   const result = await invoke(handler);
-  assert.equal(result.status, 404);
+  assert.equal(result.status, 200);
+  assert.deepEqual(JSON.parse(result.body), {
+    version: 1,
+    generatedAt: null,
+    lessonCount: 0,
+    shardCount: 0,
+    firstShard: null,
+    shards: [],
+  });
 });
