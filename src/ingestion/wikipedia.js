@@ -449,7 +449,7 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
     kicker: 'Recall',
     title: 'Check yourself',
     recall: {
-      prompt: 'Without looking back, try these quick checks from the source.',
+      prompt: 'Try these checks without looking back.',
       answerLabel: 'Reveal answers',
       items: recallItems,
       revealText: recallText,

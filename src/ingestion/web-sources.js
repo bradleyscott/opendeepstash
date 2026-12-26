@@ -260,7 +260,7 @@ export function buildWebLesson(source, url, html, retrievedAt = new Date().toISO
     kicker: 'Recall',
     title: 'Check yourself',
     recall: {
-      prompt: 'Without looking back, try these checks from the source.',
+      prompt: 'Try these checks without looking back.',
       answerLabel: 'Reveal answers',
       items: recallItems,
       revealText: pages[0].lead,

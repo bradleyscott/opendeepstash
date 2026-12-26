@@ -242,7 +242,7 @@ function enableMouseDragging(pages, getCurrentPage, goToPage) {
 
 function renderPage(page, lesson, index) {
   const section = document.createElement('section');
-  section.className = page.image ? 'page page-image-card' : 'page';
+  section.className = page.image ? 'page page-image-card' : page.recall ? 'page page-recall' : 'page';
   section.setAttribute('aria-label', `Page ${index + 1} of ${lesson.pages.length}`);
 
   const ideaCount = ideaCountFor(lesson);
@@ -513,7 +513,7 @@ function renderRecall(recall, lesson) {
   if (recall.prompt) {
     const prompt = document.createElement('p');
     prompt.className = 'recall-prompt';
-    prompt.textContent = recall.prompt;
+    prompt.textContent = items.length ? 'Try these checks without looking back.' : recall.prompt;
     wrapper.append(prompt);
   }
 

@@ -320,6 +320,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 }
 
 @media (max-width: 600px) {
+  .page-recall { padding-top: 12px; padding-bottom: 44px; }
+  .page-recall .page-body { gap: 8px; }
+  .page-recall .page-body h3 { font-size: clamp(1.4rem, 4vh, 1.9rem); }
+  .page-recall .recall { gap: 8px; }
+  .page-recall .recall-prompt { font-size: .76rem !important; line-height: 1.35 !important; }
+  .page-recall .recall-list { gap: 7px; }
+  .page-recall .recall-item { padding: 8px 10px 9px 31px; }
+  .page-recall .recall-item::before { left: 9px; top: 9px; width: 16px; height: 16px; }
+  .page-recall .recall-cloze { font-size: .84rem !important; line-height: 1.4 !important; }
+  .page-recall .recall-choice-prompt { font-size: .86rem !important; }
+  .page-recall .recall-quote { margin-top: 5px; padding: 6px 8px; font-size: .78rem; line-height: 1.38; }
+  .page-recall .recall-options { gap: 4px; margin-top: 6px; }
+  .page-recall .recall-option { padding: 7px 9px; font-size: .78rem; line-height: 1.3; }
+  .page-recall .recall-reveal { padding: 8px 12px; font-size: .76rem; }
+  .page-recall .recall-rating { padding: 8px 6px; font-size: .76rem; }
   .page-image-card { padding-top: 14px; padding-bottom: 48px; }
   .page-body.has-image {
     display: grid; grid-template-columns: 80px minmax(0, 1fr); column-gap: 12px; row-gap: 9px;
@@ -342,6 +357,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 }
 
 @media (max-height: 690px) and (max-width: 600px) {
+  .page-recall { padding-top: 10px; padding-bottom: 40px; }
+  .page-recall .page-body { gap: 6px; }
+  .page-recall .recall { gap: 6px; }
+  .page-recall .recall-item { padding: 7px 9px 8px 29px; }
+  .page-recall .recall-cloze { font-size: .8rem !important; line-height: 1.35 !important; }
+  .page-recall .recall-quote { font-size: .74rem; line-height: 1.32; }
+  .page-recall .recall-option { padding: 6px 8px; font-size: .74rem; }
   .page-image-card { padding-top: 10px; padding-bottom: 42px; }
   .page-body.has-image { grid-template-columns: 68px minmax(0, 1fr); column-gap: 10px; row-gap: 6px; }
   .page-body.has-image .page-image { width: 68px; }
