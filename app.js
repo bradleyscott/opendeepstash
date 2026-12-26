@@ -115,8 +115,9 @@ function renderFeed() {
       updatePageNavigation(destination);
     };
 
+    enableMouseDragging(pages, () => currentPage, goToPage);
     pages.addEventListener('scroll', () => {
-      if (scrollFrame) return;
+      if (scrollFrame || pages.classList.contains('dragging')) return;
       scrollFrame = requestAnimationFrame(() => {
         updatePageNavigation(Math.round(pages.scrollLeft / pages.clientWidth));
         scrollFrame = null;
@@ -173,6 +174,55 @@ function renderFeed() {
     visibilityObserver.observe(article);
   }
   updateSavedCount();
+}
+
+function enableMouseDragging(pages, getCurrentPage, goToPage) {
+  let drag = null;
+
+  pages.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    if (event.target.closest('button, input, select, textarea, a, video, [data-no-drag]')) return;
+    drag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startScroll: pages.scrollLeft,
+      startPage: getCurrentPage(),
+      active: false,
+    };
+  });
+
+  pages.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const deltaX = event.clientX - drag.startX;
+    const deltaY = event.clientY - drag.startY;
+    if (!drag.active && Math.abs(deltaX) > 6 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+      drag.active = true;
+      pages.classList.add('dragging');
+      pages.setPointerCapture(event.pointerId);
+    }
+    if (drag.active) {
+      event.preventDefault();
+      pages.scrollLeft = drag.startScroll - deltaX;
+    }
+  });
+
+  const finish = (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (drag.active) {
+      const distance = pages.scrollLeft - drag.startScroll;
+      const nearest = Math.round(pages.scrollLeft / pages.clientWidth);
+      const destination = Math.abs(distance) > pages.clientWidth * 0.12
+        ? drag.startPage + (distance > 0 ? 1 : -1)
+        : nearest;
+      pages.classList.remove('dragging');
+      goToPage(destination);
+    }
+    drag = null;
+  };
+  pages.addEventListener('pointerup', finish);
+  pages.addEventListener('pointercancel', finish);
+  pages.addEventListener('dragstart', (event) => event.preventDefault());
 }
 
 function renderPage(page, lesson, index) {

@@ -76,6 +76,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
   overscroll-behavior-x: contain; border-radius: var(--radius); scrollbar-width: none; background: var(--card);
   border: 1px solid color-mix(in srgb, var(--lesson-accent) 20%, var(--line));
 }
+.pages { cursor: grab; }
+.pages.dragging { scroll-snap-type: none; cursor: grabbing; user-select: none; }
 .page {
   flex: 0 0 100%; min-width: 0; height: 100%; scroll-snap-align: start; scroll-snap-stop: always;
   overflow-y: auto; padding: clamp(24px, 4.5vh, 44px) clamp(24px, 5vw, 52px) 58px;
