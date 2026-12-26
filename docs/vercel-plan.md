@@ -1,6 +1,6 @@
 # Vercel deployment plan
 
-**Status:** critical-path implementation in progress; not deployed yet. Implemented: Vercel Blob catalog + Blob state adapters (Upstash adapter optional), persistent discovery cursor, local + Vercel replenish endpoint logic, queue worker, catalog-index proxy, and PWA low-water trigger. Remaining: live project/resource setup, deployment verification, scheduled prewarm, and further source adapters.  
+**Status:** deployed to Vercel production at <https://opendeepstash.vercel.app>. Implemented: Vercel Blob catalog + Blob state adapters (Upstash adapter optional), persistent discovery cursor, local + Vercel replenish endpoint logic, queue worker, catalog-index proxy, and PWA low-water trigger. Remaining: connect the Vercel GitHub integration for automatic push deploys, optional scheduled prewarm, and further source adapters.  
 **Primary target:** Vercel Hobby  
 **Fallback target:** Netlify Free credit plan  
 **Scope:** personal, non-commercial use while on free plans
@@ -220,6 +220,16 @@ Netlify remains a fallback because the endpoint contract is provider-neutral. On
 6. Add the PWA low-water trigger and status/fallback behavior.
 7. Add optional prewarm schedule and deployment documentation.
 8. Verify Hobby usage after a small private deployment before enabling public access.
+
+## 11. Current deployment state
+
+- **Project:** `opendeepstash` on Vercel Hobby team `bradleyscotts-projects`.
+- **Production URL:** <https://opendeepstash.vercel.app>.
+- **Source repository:** <https://github.com/bradleyscott/opendeepstash> (public).
+- **Storage:** one connected public Vercel Blob store, `opendeepstash-catalog`; `BLOB_READ_WRITE_TOKEN` is injected automatically for all environments.
+- **State:** Blob state objects under `state/`; no Upstash resource is required for this single-user deployment.
+- **Protection:** Vercel Authentication/SSO protection is disabled for public access.
+- **Git automation:** the Vercel GitHub integration is not installed for this team yet, so pushes do not auto-deploy until that integration is connected. The current deployment was created from commit `8685a35`.
 
 ## 10. Upgrade triggers
 

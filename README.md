@@ -2,6 +2,9 @@
 
 A dependency-free, mobile-first PWA exploring a simple idea: **what if a short-form feed optimized for learning rather than watch time?**
 
+**Live deployment:** <https://opendeepstash.vercel.app>  
+**Source:** <https://github.com/bradleyscott/opendeepstash>
+
 This is a working interaction prototype, not a production learning platform. It was created alongside the product and technical research in [`docs/research.md`](docs/research.md), the confirmed choices in [`docs/decisions.md`](docs/decisions.md), the automated-source allowlist in [`docs/initial-sources.md`](docs/initial-sources.md), and the deployment plan in [`docs/vercel-plan.md`](docs/vercel-plan.md).
 
 ## Run
