@@ -6,6 +6,7 @@ import { FileIngestionStateStore } from '../state/file-store.js';
 import { fetchJson } from './http.js';
 
 const API_URL = 'https://en.wikipedia.org/w/api.php';
+export const PRESENTATION_VERSION = 2;
 export const DEFAULT_WIKIPEDIA_DISCOVERY = [
   { category: 'Category:Featured articles', topic: 'General knowledge', sort: 'timestamp', direction: 'desc' },
 ];
@@ -29,6 +30,13 @@ const SEVERE_MAINTENANCE = [
   /wikipedia articles needing factual verification/i,
   /wikipedia articles needing clarification/i,
 ];
+const STATE_PREFIX = `wikipedia:v${PRESENTATION_VERSION}`;
+const ACCENTS = ['coral', 'blue', 'green', 'violet', 'gold', 'sand'];
+const CARD_MAX_LEAD = 320;
+const CARD_MAX_SUPPORT = 190;
+const CARD_MAX_TOTAL = 520;
+const MAX_IDEA_CARDS = 4;
+const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
 
 export async function ingestWikipedia({
   manifestPath = 'content/initial-sources.json',
@@ -45,13 +53,15 @@ export async function ingestWikipedia({
   const source = manifest.sources.find((item) => item.id === 'wikipedia');
   if (!source) throw new Error('Wikipedia source is missing from the manifest');
 
-  const existing = catalogRepository
+  const stored = catalogRepository
     ? await catalogRepository.readLessons()
     : write ? await readCatalogLessons({ outputDir }) : [];
-  const publishedIds = new Set(await stateStore.get('wikipedia:published-ids', []));
-  const publishedTitles = new Set(await stateStore.get('wikipedia:published-titles', []));
-  const rejectedIds = new Set(await stateStore.get('wikipedia:rejected-ids', []));
-  const rejectedTitles = new Set(await stateStore.get('wikipedia:rejected-titles', []));
+  const existing = stored.filter((lesson) => lesson.provenance?.sourceId !== 'wikipedia'
+    || lesson.provenance.presentationVersion === PRESENTATION_VERSION);
+  const publishedIds = new Set(await stateStore.get(`${STATE_PREFIX}:published-ids`, []));
+  const publishedTitles = new Set(await stateStore.get(`${STATE_PREFIX}:published-titles`, []));
+  const rejectedIds = new Set(await stateStore.get(`${STATE_PREFIX}:rejected-ids`, []));
+  const rejectedTitles = new Set(await stateStore.get(`${STATE_PREFIX}:rejected-titles`, []));
   for (const lesson of existing) {
     if (lesson.provenance?.sourceId === 'wikipedia') {
       publishedIds.add(lesson.provenance.sourceItemId);
@@ -114,8 +124,8 @@ export async function ingestWikipedia({
     }
   }
 
-  await stateStore.set('wikipedia:rejected-ids', [...rejectedIds]);
-  await stateStore.set('wikipedia:rejected-titles', [...rejectedTitles]);
+  await stateStore.set(`${STATE_PREFIX}:rejected-ids`, [...rejectedIds]);
+  await stateStore.set(`${STATE_PREFIX}:rejected-titles`, [...rejectedTitles]);
 
   const merged = mergeLessons(existing, published);
   let index = null;
@@ -123,14 +133,14 @@ export async function ingestWikipedia({
     index = catalogRepository
       ? await catalogRepository.publish({ lessons: merged, shardSize, generatedAt: retrievedAt })
       : await writeCatalog({ outputDir, lessons: merged, shardSize, generatedAt: retrievedAt });
-    await stateStore.set('wikipedia:published-ids', [...publishedIds]);
-    await stateStore.set('wikipedia:published-titles', [...publishedTitles]);
+    await stateStore.set(`${STATE_PREFIX}:published-ids`, [...publishedIds]);
+    await stateStore.set(`${STATE_PREFIX}:published-titles`, [...publishedTitles]);
   }
   return { published, skipped, index, mergedCount: merged.length };
 }
 
 export async function discoverWikipediaCandidates({ category, topic = 'General knowledge', sort = 'timestamp', direction = 'desc', stateStore, limit = 20, fetchOptions = {} } = {}) {
-  const cursorKey = `wikipedia:cursor:${slugify(category)}:${sort}:${direction}`;
+  const cursorKey = `${STATE_PREFIX}:cursor:${slugify(category)}:${sort}:${direction}`;
   const cursor = await stateStore.get(cursorKey, {});
   if (cursor.done) return [];
 
@@ -208,42 +218,37 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
 
   const pages = [];
   for (const section of selected) {
-    const text = chunkParagraphs(section.paragraphs, 1200)[0];
-    if (!text?.length) continue;
-    pages.push({
-      kicker: section.title === 'Overview' ? 'Source introduction' : section.title,
-      title: section.title === 'Overview' ? page.title : section.title,
-      text,
-      sourceSection: section.title,
-      excerpted: text.join('\n\n').length < section.paragraphs.join('\n\n').length,
-    });
-    if (pages.length >= 5) break;
+    const card = buildConciseCard(section, page.title, pages.length);
+    if (!card) continue;
+    pages.push(card);
+    if (pages.length >= MAX_IDEA_CARDS) break;
   }
   if (!pages.length) throw new Error(`Could not paginate ${page.title}`);
 
-  const recallText = firstSubstantiveParagraph(selected);
+  const recallText = pages[0].lead || firstSubstantiveParagraph(selected);
   pages.push({
     kicker: 'Recall',
     title: 'Explain it in your own words',
     recall: {
       prompt: 'Without looking back, explain the main ideas from this lesson in your own words.',
-      answerLabel: 'Compare with the unchanged source excerpt',
+      answerLabel: 'Compare with the first source sentence',
       revealText: recallText,
     },
   });
 
   const revisionUrl = `https://en.wikipedia.org/w/index.php?title=${encodeURIComponent(page.title)}&oldid=${revision.revid}`;
-  const changes = 'Automatically segmented from the plaintext introduction and selected sections; wording is unchanged. Recall uses an unchanged source excerpt. Not independently reviewed.';
+  const changes = 'Automatically reduced to short source-sentence cards with section headings; wording is unchanged and sentences may be excerpted from longer sections. Recall uses an unchanged source sentence. Not independently reviewed.';
 
   return {
     schemaVersion: 1,
     id: `wikipedia-${page.pageid}`,
-    contentVersion: String(revision.revid),
+    contentVersion: `${revision.revid}-v${PRESENTATION_VERSION}`,
     title: page.title,
     topics: [seed.topic || 'General knowledge'],
     format: 'cards',
     licenseLane: 'main',
     lessonLicense: 'CC-BY-SA-4.0',
+    accent: ACCENTS[Math.abs(Number(page.pageid)) % ACCENTS.length],
     durationMinutes: estimateDuration(pages),
     quality: quality.score,
     source: {
@@ -262,16 +267,59 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
       retrievedAt,
       reviewStatus: 'auto-published',
       autoAdapted: true,
+      presentationVersion: PRESENTATION_VERSION,
       qualityClass: quality.label,
       contentHash: `sha256:${createHash('sha256').update(page.extract).digest('hex')}`,
       transformations: [
         'Retrieved plaintext with wiki section headings from the MediaWiki API',
-        'Selected the introduction and first substantive sections',
-        'Segmented at paragraph boundaries without changing wording',
-        'Added a deterministic self-recall prompt using unchanged source text',
+        'Selected up to four short ideas from the introduction and early substantive sections',
+        'Kept one lead sentence and at most one short supporting sentence per card without changing wording',
+        'Added a deterministic self-recall prompt using an unchanged source sentence',
       ],
     },
     pages,
+  };
+}
+
+export function splitSourceSentences(paragraphs) {
+  const text = paragraphs.join(' ').replace(/\s+/g, ' ').trim();
+  if (!text) return [];
+  return [...sentenceSegmenter.segment(text)].map((part) => part.segment.trim()).filter(Boolean);
+}
+
+export function buildConciseCard(section, pageTitle, index) {
+  const sentences = splitSourceSentences(section.paragraphs);
+  if (!sentences.length) return null;
+
+  const preferredLeadIndex = sentences.findIndex((sentence) => sentence.length >= 30 && sentence.length <= CARD_MAX_LEAD);
+  const leadIndex = preferredLeadIndex >= 0 ? preferredLeadIndex : 0;
+  let lead = sentences[leadIndex];
+  let excerpted = false;
+  if (lead.length > CARD_MAX_LEAD) {
+    const cut = lead.slice(0, CARD_MAX_LEAD - 1);
+    const boundary = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('; '), cut.lastIndexOf(', '), cut.lastIndexOf(' '));
+    lead = `${cut.slice(0, boundary > CARD_MAX_LEAD * 0.5 ? boundary : cut.length).trim().replace(/[,;:.]$/, '')}…`;
+    excerpted = true;
+  }
+
+  let support = null;
+  for (let i = leadIndex + 1; i < sentences.length; i += 1) {
+    const candidate = sentences[i];
+    if (candidate.length >= 30
+      && candidate.length <= CARD_MAX_SUPPORT
+      && lead.length + candidate.length <= CARD_MAX_TOTAL) {
+      support = candidate;
+      break;
+    }
+  }
+
+  return {
+    kicker: index === 0 ? 'Start here' : `Key idea ${index + 1}`,
+    title: index === 0 ? pageTitle : section.title,
+    lead,
+    text: support ? [support] : [],
+    sourceSection: section.title,
+    excerpted: excerpted || sentences.length > (support ? 2 : 1),
   };
 }
 
@@ -318,7 +366,7 @@ function selectSections(sections) {
   for (const section of sections) {
     if (section.paragraphs.join('').length < 120) continue;
     selected.push(section);
-    if (selected.length >= 5) break;
+    if (selected.length >= MAX_IDEA_CARDS) break;
   }
   return selected;
 }
@@ -359,6 +407,10 @@ function pushSection(sections, current) {
 }
 
 function estimateDuration(pages) {
-  const words = pages.flatMap((page) => page.text || []).join(' ').split(/\s+/).length;
+  const words = pages
+    .flatMap((page) => [page.lead, ...(page.text || [])].filter(Boolean))
+    .join(' ')
+    .split(/\s+/)
+    .length;
   return Math.max(1, Math.ceil(words / 180));
 }

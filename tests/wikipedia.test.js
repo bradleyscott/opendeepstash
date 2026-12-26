@@ -41,15 +41,25 @@ test('quality gates accept Featured articles and reject maintenance-tagged conte
   assert.match(evaluateWikipediaQuality(page([])).skipReason, /Not a Featured or Good article/);
 });
 
-test('builds an extractive lesson with revision, attribution, and recall provenance', () => {
+test('builds an extractive lesson with concise one-idea cards and provenance', () => {
   const lesson = buildWikipediaLesson(page(), { topic: 'Psychology' }, { label: 'Featured article', score: 0.98 }, '2026-12-26T00:00:00.000Z');
   assert.equal(lesson.id, 'wikipedia-59160');
-  assert.equal(lesson.contentVersion, '123456');
+  assert.equal(lesson.contentVersion, '123456-v2');
+  assert.equal(lesson.provenance.presentationVersion, 2);
   assert.equal(lesson.source.revisionUrl, 'https://en.wikipedia.org/w/index.php?title=Confirmation%20bias&oldid=123456');
   assert.equal(lesson.provenance.qualityClass, 'Featured article');
-  assert.equal(lesson.pages.at(-1).recall.revealText, extract.split('\n\n')[0]);
+  assert.equal(lesson.pages.at(-1).recall.revealText, lesson.pages[0].lead);
   assert.ok(!lesson.pages.some((page) => page.title === 'References'));
   assert.ok(lesson.source.changes.includes('Not independently reviewed'));
+
+  const ideaCards = lesson.pages.slice(0, -1);
+  assert.ok(ideaCards.length <= 4);
+  for (const card of ideaCards) {
+    assert.ok(card.lead.length <= 321);
+    assert.ok(card.text.length <= 1);
+    assert.ok(card.text.every((sentence) => sentence.length <= 190));
+    assert.ok(card.lead.length + card.text.join(' ').length <= 520);
+  }
 });
 
 test('pagination preserves all wording when chunks are rejoined', () => {

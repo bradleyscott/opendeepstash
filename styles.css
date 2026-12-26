@@ -87,6 +87,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .page-kicker, .eyebrow { margin: 0; color: var(--lesson-accent, var(--accent)); text-transform: uppercase; letter-spacing: .13em; font-size: .7rem; font-weight: 780; }
 .page h3 { max-width: 580px; margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.65rem, 4.8vh, 2.55rem); font-weight: 500; line-height: 1.07; letter-spacing: -.035em; }
 .page p { max-width: 590px; margin: 0; color: #46554f; font-size: clamp(.94rem, 1.8vh, 1.06rem); line-height: 1.55; }
+.page .page-lead { color: var(--ink); font-size: clamp(1.04rem, 2.15vh, 1.2rem); font-weight: 520; line-height: 1.5; letter-spacing: -.01em; }
 .page ul { margin: 2px 0 0; padding: 0; list-style: none; width: 100%; }
 .page li { position: relative; padding: 10px 0 10px 24px; border-bottom: 1px solid var(--line); font-size: .92rem; }
 .page li::before { content: '↳'; position: absolute; left: 0; color: var(--lesson-accent); font-weight: 800; }
@@ -241,6 +242,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .reading-content section { padding: 18px 0; border-top: 1px solid var(--line); }
 .reading-content h3 { margin: 7px 0 10px; font-family: Georgia, serif; font-weight: 500; line-height: 1.2; }
 .reading-content p, .reading-content li { color: #46554f; font-size: .9rem; line-height: 1.6; }
+.reading-content .page-lead { color: var(--ink); font-weight: 520; }
 .reading-content a { display: block; margin: 15px 0; color: var(--accent); font-size: .82rem; }
 .privacy-note { padding: 14px; background: #e5ece5; border-radius: 12px; font-size: .78rem; line-height: 1.5; }
 .toast { position: fixed; z-index: 50; left: 50%; bottom: calc(var(--nav-height) + 16px); transform: translate(-50%, 20px); padding: 10px 16px; background: var(--ink); color: white; border-radius: 24px; font-size: .78rem; opacity: 0; pointer-events: none; transition: .2s; white-space: nowrap; }

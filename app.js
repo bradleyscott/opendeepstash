@@ -254,6 +254,12 @@ function renderPage(page, lesson, index) {
     title.textContent = page.title;
     section.append(title);
   }
+  if (page.lead) {
+    const lead = document.createElement('p');
+    lead.className = 'page-lead';
+    lead.textContent = page.lead;
+    section.append(lead);
+  }
   for (const paragraph of page.text || []) {
     const text = document.createElement('p');
     text.textContent = paragraph;
@@ -601,6 +607,12 @@ function openReading(lesson) {
       const title = document.createElement('h3');
       title.textContent = page.title;
       section.append(title);
+    }
+    if (page.lead) {
+      const lead = document.createElement('p');
+      lead.className = 'page-lead';
+      lead.textContent = page.lead;
+      section.append(lead);
     }
     for (const paragraph of page.text || []) {
       const text = document.createElement('p');

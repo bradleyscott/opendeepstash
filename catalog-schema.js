@@ -106,6 +106,7 @@ function validatePage(page, index, errors) {
   requireText(page.kicker, `pages[${index}].kicker`, errors);
   const hasContent = (
     (Array.isArray(page.text) && page.text.length > 0) ||
+    (typeof page.lead === 'string' && page.lead.trim().length > 0) ||
     page.quiz || page.recall || page.video || page.visual || page.simulation || page.dataTable ||
     (Array.isArray(page.bullets) && page.bullets.length > 0)
   );
