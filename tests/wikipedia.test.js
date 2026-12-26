@@ -70,8 +70,8 @@ test('builds an extractive lesson with concise one-idea cards and provenance', (
   assert.equal(lesson.pages[0].image.license, 'CC BY-SA 4.0');
   assert.equal(lesson.pages[1].image.alt, 'A second diagram');
   assert.deepEqual(lesson.provenance.assets, [lesson.pages[0].image, lesson.pages[1].image]);
-  assert.equal(lesson.contentVersion, '123456-v5');
-  assert.equal(lesson.provenance.presentationVersion, 5);
+  assert.equal(lesson.contentVersion, '123456-v6');
+  assert.equal(lesson.provenance.presentationVersion, 6);
   assert.equal(lesson.pages[0].kicker, 'Overview');
   assert.equal(lesson.source.revisionUrl, 'https://en.wikipedia.org/w/index.php?title=Confirmation%20bias&oldid=123456');
   assert.equal(lesson.provenance.qualityClass, 'Featured article');

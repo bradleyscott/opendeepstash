@@ -13,7 +13,7 @@ export { buildClozeItem, buildRecallItems } from './prompts.js';
 export { splitSourceSentences } from './text.js';
 
 const API_URL = 'https://en.wikipedia.org/w/api.php';
-export const PRESENTATION_VERSION = 5;
+export const PRESENTATION_VERSION = 6;
 export const DEFAULT_WIKIPEDIA_DISCOVERY = [
   { category: 'Category:FA-Class physics articles', namespace: 1, topic: 'Physics' },
   { category: 'Category:FA-Class Biology articles', namespace: 1, topic: 'Biology' },
