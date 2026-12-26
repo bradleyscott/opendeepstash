@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/replenish.js": {
+      "maxDuration": 10
+    },
+    "api/ingest-worker.js": {
+      "maxDuration": 300,
+      "includeFiles": "content/**",
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "content-replenish"
+        }
+      ]
+    }
+  }
+}
