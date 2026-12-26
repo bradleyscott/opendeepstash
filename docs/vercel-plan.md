@@ -83,8 +83,8 @@ Do not rely on the local `.cache/` directory in production.
 
 The PWA keeps requesting `/catalog/index.json` (or `/catalog/shard-*.json` in local mode). For the deployed app:
 
-- Set `CATALOG_PUBLIC_BASE_URL` to the public Blob catalog base, including the `/catalog` path. Blob uploads use store-relative paths under `CATALOG_BLOB_PREFIX` (default `catalog`).
-- `vercel.json` rewrites `/catalog/index.json` to the tiny `/api/catalog-index` Function, which reads the Blob index and returns it uncached. Blob shard references are absolute public Blob URLs.
+- Blob uploads use store-relative paths under `CATALOG_BLOB_PREFIX` (default `catalog`). The repository discovers the public Blob base from existing metadata or a one-time probe; `CATALOG_PUBLIC_BASE_URL` is an optional override.
+- `vercel.json` rewrites `/catalog/index.json` to the tiny `/api/catalog-index` Function, which reads `catalog/index.json` from Blob via the SDK and returns it uncached. Blob shard references are absolute public Blob URLs.
 - Do not proxy every shard through a Function; direct public Blob delivery stays inside free-plan allowances.
 - Keep shard filenames immutable. `index.json` is the only mutable catalog object.
 
@@ -185,10 +185,10 @@ The static browser code should not import any server SDKs.
 Set these in Vercel project settings, never in Git:
 
 ```text
-BLOB_READ_WRITE_TOKEN
-CATALOG_PUBLIC_BASE_URL       # full public Blob URL for the catalog folder, ending in /catalog
+BLOB_READ_WRITE_TOKEN         # created automatically when Blob is connected to the project
 CATALOG_BLOB_PREFIX           # optional store-relative prefix; default: catalog
-STATS_NZ_API_KEY
+STATS_NZ_API_KEY              # optional until live Stats NZ ingestion is enabled
+CATALOG_PUBLIC_BASE_URL       # optional override; repository derives it from Blob metadata
 ```
 
 Optional only if using the Upstash adapter instead of Blob state: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.

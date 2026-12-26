@@ -1,21 +1,45 @@
+import { head, put } from '@vercel/blob';
 import { buildCatalog } from './build.js';
 
 export class VercelBlobCatalogRepository {
   constructor({
     baseUrl = process.env.CATALOG_PUBLIC_BASE_URL,
     pathPrefix = process.env.CATALOG_BLOB_PREFIX || 'catalog',
-    putImpl,
+    putImpl = put,
+    headImpl = head,
     fetchImpl = fetch,
   } = {}) {
-    if (!baseUrl) throw new Error('CATALOG_PUBLIC_BASE_URL is required for Vercel Blob catalog storage');
-    this.baseUrl = baseUrl.replace(/\/$/, '');
+    this.baseUrl = baseUrl ? baseUrl.replace(/\/$/, '') : null;
     this.pathPrefix = pathPrefix.replace(/^\/|\/$/g, '') || 'catalog';
-    this.putImpl = putImpl || defaultPut;
+    this.putImpl = putImpl;
+    this.headImpl = headImpl;
     this.fetchImpl = fetchImpl;
   }
 
+  async resolveBaseUrl() {
+    if (this.baseUrl) return this.baseUrl;
+    try {
+      const existing = await this.headImpl(`${this.pathPrefix}/index.json`);
+      if (existing?.url) {
+        this.baseUrl = existing.url.replace(/\/index\.json$/, '');
+        return this.baseUrl;
+      }
+    } catch {
+      // No index has been published yet; establish the base from a probe below.
+    }
+    const probe = await this.putImpl(
+      `${this.pathPrefix}/.base-probe.json`,
+      '{}',
+      this.putOptions({ allowOverwrite: true, cacheControlMaxAge: 60 }),
+    );
+    if (!probe?.url) throw new Error('Could not resolve public base URL from Vercel Blob');
+    this.baseUrl = probe.url.replace(/\/\.base-probe\.json$/, '');
+    return this.baseUrl;
+  }
+
   async publish({ lessons, shardSize = 20, generatedAt = new Date().toISOString() }) {
-    const { index, shards } = buildCatalog({ lessons, shardSize, generatedAt, basePath: this.baseUrl });
+    const baseUrl = await this.resolveBaseUrl();
+    const { index, shards } = buildCatalog({ lessons, shardSize, generatedAt, basePath: baseUrl });
 
     for (const shard of shards) {
       const { url: _publicUrl, ...body } = shard;
@@ -27,7 +51,8 @@ export class VercelBlobCatalogRepository {
   }
 
   async readIndex() {
-    const response = await this.fetchImpl(`${this.baseUrl}/index.json`, {
+    const baseUrl = await this.resolveBaseUrl();
+    const response = await this.fetchImpl(`${baseUrl}/index.json`, {
       headers: { Accept: 'application/json' },
       cache: 'no-store',
     });
@@ -50,16 +75,16 @@ export class VercelBlobCatalogRepository {
   }
 
   async putJson(pathname, value, cacheControlMaxAge) {
-    await this.putImpl(pathname, JSON.stringify(value, null, 2), {
+    await this.putImpl(pathname, JSON.stringify(value, null, 2), this.putOptions({ allowOverwrite: true, cacheControlMaxAge }));
+  }
+
+  putOptions({ allowOverwrite, cacheControlMaxAge }) {
+    return {
       access: 'public',
-      allowOverwrite: true,
+      addRandomSuffix: false,
+      allowOverwrite,
       contentType: 'application/json; charset=utf-8',
       cacheControlMaxAge,
-    });
+    };
   }
-}
-
-async function defaultPut(pathname, body, options) {
-  const { put } = await import('@vercel/blob');
-  return put(pathname, body, options);
 }

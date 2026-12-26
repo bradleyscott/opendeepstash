@@ -15,22 +15,35 @@ function invoke(handler, method = 'GET') {
   }));
 }
 
-test('proxies the configured Blob catalog index without caching it', async () => {
+function streamFor(text) {
+  const bytes = new TextEncoder().encode(text);
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+}
+
+test('reads the catalog index directly from the Blob store without caching it', async () => {
+  let requestedPath;
   const handler = createCatalogIndexHandler({
-    getBaseUrl: () => 'https://blob.example/catalog',
-    fetchImpl: async (url) => {
-      assert.equal(url, 'https://blob.example/catalog/index.json');
-      return { ok: true, status: 200, text: async () => '{"version":1,"shards":[]}' };
+    getPath: () => 'catalog/index.json',
+    getImpl: async (pathname, options) => {
+      requestedPath = pathname;
+      assert.equal(options.useCache, false);
+      return { statusCode: 200, stream: streamFor('{"version":1,"shards":[]}') };
     },
   });
   const result = await invoke(handler);
+  assert.equal(requestedPath, 'catalog/index.json');
   assert.equal(result.status, 200);
   assert.equal(result.headers['Cache-Control'], 'no-store');
   assert.equal(result.body, '{"version":1,"shards":[]}');
 });
 
-test('returns 404 when catalog storage is not configured', async () => {
-  const handler = createCatalogIndexHandler({ getBaseUrl: () => undefined });
+test('returns 404 when no catalog index has been published', async () => {
+  const handler = createCatalogIndexHandler({ getImpl: async () => null });
   const result = await invoke(handler);
   assert.equal(result.status, 404);
 });
