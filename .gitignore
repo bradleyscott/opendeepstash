@@ -3,8 +3,8 @@ node_modules/
 dist/
 
 # Generated source/catalog artifacts; third-party content is not committed by default
-catalog/
-.cache/
+/catalog/
+/.cache/
 
 # Local configuration and credentials
 .env
