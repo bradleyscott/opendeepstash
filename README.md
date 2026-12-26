@@ -2,7 +2,7 @@
 
 A dependency-free, mobile-first PWA exploring a simple idea: **what if a short-form feed optimized for learning rather than watch time?**
 
-This is a working interaction prototype, not a production learning platform. It was created alongside the product and technical research in [`docs/research.md`](docs/research.md), the confirmed choices in [`docs/decisions.md`](docs/decisions.md), and the automated-source allowlist in [`docs/initial-sources.md`](docs/initial-sources.md).
+This is a working interaction prototype, not a production learning platform. It was created alongside the product and technical research in [`docs/research.md`](docs/research.md), the confirmed choices in [`docs/decisions.md`](docs/decisions.md), the automated-source allowlist in [`docs/initial-sources.md`](docs/initial-sources.md), and the deployment plan in [`docs/vercel-plan.md`](docs/vercel-plan.md).
 
 ## Run
 
@@ -63,6 +63,7 @@ The NASA video and poster require a network connection. Streaming the video cont
 - `sw.js` — offline shell cache.
 - `tests/recommender.test.js` — recommendation behavior tests.
 - `docs/initial-sources.md` — curated global and New Zealand source pack, rights lanes, guardrails, and starter items.
+- `docs/vercel-plan.md` — Vercel Hobby deployment and consumption-triggered replenishment plan, with Netlify fallback notes.
 - `content/initial-sources.json` — machine-readable source allowlist for the future ingestion pipeline (not yet loaded by the app).
 
 ## Important limitations

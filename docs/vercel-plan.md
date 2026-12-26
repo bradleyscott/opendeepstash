@@ -1,0 +1,230 @@
+# Vercel deployment plan
+
+**Status:** planned; not deployed yet  
+**Primary target:** Vercel Hobby  
+**Fallback target:** Netlify Free credit plan  
+**Scope:** personal, non-commercial use while on free plans
+
+## 1. Target behavior
+
+The deployment must provide **consumption-triggered replenishment**, not merely scheduled rebuilds.
+
+```text
+Learner moves through locally ranked lessons
+  → PWA reaches its low-water mark for unseen lessons
+  → PWA calls POST /api/replenish with no profile or behavioral data
+  → Node Function checks the shared catalog reservoir
+  → if below target, enqueue a replenishment job and return 202
+  → Queue consumer discovers, validates, builds, and publishes new lessons
+  → new immutable shards are written to public Blob storage
+  → catalog index is updated atomically from the worker's perspective
+  → PWA fetches the next shard and ranks it locally
+```
+
+The learner profile, ranking, seen-lesson history, saves, recall history, and offline content remain in the browser. The server only knows catalog and source-ingestion state.
+
+## 2. Vercel services
+
+| Need | Service | Notes |
+|---|---|---|
+| Static PWA | Vercel project/static delivery | Existing HTML/CSS/JS can be served without a framework. |
+| Low-buffer endpoint | Vercel Function, Node.js runtime | `POST /api/replenish`; no Edge runtime because ingestion code uses Node APIs. |
+| Background job | Vercel Queues | Producer is the Function; consumer is a private Function subscribed to `content-replenish`. Beta. |
+| Catalog storage | Vercel Blob, public store | Public `index.json` and immutable shard JSON files. No learner data. |
+| Cursors, locks, job state | Upstash Redis free tier | 250 MB and 500,000 commands/month per Upstash pricing page; connect through Vercel Marketplace. |
+| Optional prewarm/repair | Vercel Schedules | Start with a low-frequency prewarm only; not the primary trigger. Beta. |
+| API secrets | Vercel Environment Variables | Service-side only. Never exposed in browser bundles or catalog files. |
+
+Free-tier reference points checked 26 December 2026:
+
+- Vercel Hobby: 1M Function invocations, 4 active CPU-hours, 360 GB-hours provisioned memory, 300 seconds maximum Function duration, 1 GB Blob storage, 10,000 Blob simple operations, 2,000 Blob advanced operations, 10 GB Blob transfer, 1M Queue API operations, 100 GB Fast Data Transfer, and 1M CDN requests per month. Schedules are Beta and Hobby can run every 15 minutes.
+- Hobby is limited to personal or non-commercial use. Vercel's terms also permit model training on Hobby content by default; review that setting before hosting noncommercial-licensed material.
+- Exceeding a Hobby resource can disable access to that resource for 30 days rather than generating an overage charge.
+
+## 3. Runtime storage changes
+
+The current Node ingestion code writes to the local filesystem. Serverless Functions do not have durable shared filesystem storage, so the Vercel implementation needs a storage port.
+
+### Catalog repository interface
+
+Add a provider-neutral interface, with two implementations:
+
+- `LocalCatalogRepository` — existing filesystem behavior for local development and tests.
+- `VercelBlobCatalogRepository` — reads/writes public Blob objects for the deployed service.
+
+Required operations:
+
+```text
+readIndex()
+writeImmutableShard(shardId, shardJson)
+updateIndex(indexJson)
+readState() / updateState()       # Upstash, not Blob
+```
+
+Publication order:
+
+1. Write the new immutable shard to Blob.
+2. Update `index.json` to reference it.
+3. Update reservoir state in Redis.
+
+If the worker fails after step 1, the old `index.json` remains valid and the unindexed shard is harmless. A later run can reuse or overwrite the unreferenced shard. Use a Redis lock to prevent concurrent index updates.
+
+### HTTP cache
+
+`src/ingestion/http.js` currently caches API responses in `.cache/`. In Vercel Functions:
+
+- Use an in-memory short cache only within a single job, or
+- Store reusable HTTP responses in Upstash with a short TTL, or
+- Disable cross-job HTTP caching for the first deployment.
+
+Do not rely on the local `.cache/` directory in production.
+
+### Catalog URLs
+
+The PWA currently calls relative paths under `/catalog/`. For the deployed app:
+
+- Keep catalog URLs in one configurable `CATALOG_BASE_URL`.
+- Point `CatalogClient` at the public Blob base URL (or a generated static config file produced at deployment time).
+- Do not proxy every shard through a Function; static/public Blob delivery is the default to stay inside free-plan allowances.
+- Keep shard filenames immutable. `index.json` is the only mutable catalog object.
+
+## 4. Replenishment endpoint and worker
+
+### `POST /api/replenish`
+
+Input is intentionally minimal and profile-free:
+
+```json
+{
+  "requestedCount": 20,
+  "reason": "low-buffer"
+}
+```
+
+Server behavior:
+
+1. Validate request shape and request size.
+2. Check the current ready reservoir and active-refill state in Upstash.
+3. If reservoir is above the low-water threshold, return `200 { queued: false }`.
+4. If a refill is already active, return `202 { queued: false, active: true }`.
+5. Otherwise, use an idempotency key/cooldown and enqueue one `content-replenish` job.
+6. Return `202` immediately; never run ingestion in the request/response path.
+
+Add a lightweight rate limit or cooldown in Upstash so repeated client requests cannot fan out jobs. No recommendation profile, lesson history, or user identifier is sent.
+
+### Queue consumer
+
+The private consumer function should:
+
+1. Acquire a short-lived lock with a TTL.
+2. Load the source discovery cursor from Upstash.
+3. Fetch a bounded number of new candidates from allowlisted adapters.
+4. Validate rights, quality gates, and duplicates.
+5. Transform deterministic lessons.
+6. Write shards and update `index.json` in Blob.
+7. Update the cursor and reservoir counts.
+8. Release the lock in a `finally` block.
+
+Keep each job small enough for a Hobby Function's 300-second limit and CPU budget. Start with one source batch per job and cap lessons per job (for example, 20).
+
+### State keys in Upstash
+
+Suggested keys:
+
+```text
+content:lock                 # SET NX + TTL
+content:refill:last-requested
+content:refill:active
+content:index-version
+source:wikipedia:cursor
+source:stats-nz:cursor
+catalog:ready-count
+catalog:published-ids
+catalog:rejected-ids
+```
+
+Keep counters and cursors small. Content bodies belong in Blob, not Redis. Do not store learner identifiers or events here.
+
+## 5. PWA changes
+
+Add a local buffer monitor to the PWA:
+
+- Count unseen eligible lessons currently loaded.
+- Default low-water mark: `8` unseen lessons.
+- Default target reservoir: `40` unseen lessons.
+- When the count reaches low water:
+  - Debounce requests so one low-buffer crossing sends one request.
+  - `POST /api/replenish` without profile data.
+  - Continue showing local content while waiting.
+- Fetch the ready shard from the public catalog when available.
+- Keep already displayed lessons stable; never reorder the current feed from a background refresh.
+- If no new shard is available quickly, continue with existing content and show a non-blocking status. When exhausted, show a clear caught-up/review state; do not lower quality gates to fill the feed.
+
+The PWA should treat `/api/replenish` as optional infrastructure: local/demo mode and offline reading must continue working when the endpoint is unavailable.
+
+## 6. Vercel configuration shape
+
+A future `vercel.json` should configure:
+
+- Node.js runtime for the endpoint and queue consumer.
+- The `content-replenish` queue consumer trigger for the private worker Function.
+- An optional low-frequency scheduled prewarm/repair job.
+- Any static rewrites needed for clean SPA routing, without proxying Blob catalog shards through Functions.
+
+Dependencies expected for implementation:
+
+- `@vercel/blob` for public catalog storage.
+- `@vercel/queue` for sending and consuming Queue messages.
+- `@upstash/redis` for cursors, counters, and locks.
+- `@vercel/schedules` only if a configured prewarm schedule needs SDK access.
+
+The static browser code should not import any server SDKs.
+
+## 7. Environment variables
+
+Set these in Vercel project settings, never in Git:
+
+```text
+BLOB_READ_WRITE_TOKEN
+UPSTASH_REDIS_REST_URL
+UPSTASH_REDIS_REST_TOKEN
+STATS_NZ_API_KEY
+```
+
+Future source keys follow the same rule. Preview/production separation should use separate Blob/Redis resources or prefixes.
+
+## 8. Free-plan operating budget
+
+Vercel Hobby is expected to be enough for personal use if replenishment is batched:
+
+- Use only text, JSON, and small charts in Blob for the initial build.
+- Do not store video, audio, or large images in Blob; use official embeds/streaming.
+- Limit ingestion to one small batch per queue job; avoid one job per lesson.
+- Write a new shard once; update `index.json` once per successful batch.
+- Avoid rewriting all shards on every ingest.
+- Set source adapter request timeouts, limited retries, and a hard maximum candidate count per job.
+- Keep the optional prewarm at a low frequency (at most a few times per day to start).
+- Monitor Blob advanced operations (2,000/month), Blob storage (1 GB), active CPU (4 hours/month), and Fast Data Transfer (100 GB/month).
+
+Netlify remains a fallback because the endpoint contract is provider-neutral. On Netlify, `POST /api/replenish` can call a Background Function, catalog writes can use Netlify Blobs, and Upstash can remain the state store. Netlify Free's 300-credit monthly hard limit makes it less suitable for frequent ingestion or frequent production deploys.
+
+## 9. Implementation sequence
+
+1. Add a provider-neutral catalog repository and Upstash state adapter; keep local filesystem tests working.
+2. Refactor ingestion output from `writeCatalog` filesystem calls to the repository interface.
+3. Add Vercel Blob repository and `POST /api/replenish` with queue producer.
+4. Add queue consumer with locking, dedupe, batch limits, and state updates.
+5. Add incremental discovery cursors (start with Wikipedia; then Stats NZ and other allowlisted sources).
+6. Add the PWA low-water trigger and status/fallback behavior.
+7. Add optional prewarm schedule and deployment documentation.
+8. Verify Hobby usage after a small private deployment before enabling public access.
+
+## 10. Upgrade triggers
+
+Move to Vercel Pro (or reconsider Cloudflare) when any of these become true:
+
+- The project becomes commercial or includes ads/payments.
+- The catalog exceeds 1 GB or Blob advanced operations approach 2,000/month.
+- Active CPU approaches 4 hours/month or jobs need more than 300 seconds.
+- Multiple active users require more than a few ingestion jobs per day.
+- The project needs higher availability, longer retention, stronger support, or non-Beta scheduling/queue behavior.

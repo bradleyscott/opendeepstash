@@ -7,6 +7,8 @@ This is a personal-first, open-source learning feed. Optimize for delayed learni
 The agreed starting scope is a mobile web/PWA for general lifelong learners, curated existing content, no required account or subscription, and local-only personalization. Read `docs/research.md` and `docs/decisions.md` before changing the recommendation or content architecture.
 
 Confirmed architecture: static-renderable PWA with **consumption-triggered replenishment**: the PWA signals a profile-free low-water mark to a minimal content service, which discovers/builds new allowlisted lessons before the unseen buffer empties. Periodic jobs are optional prewarming, not the primary trigger. Include a separate opt-in noncommercial source lane, a pure infinite vertical stream of finite lessons, source exercises plus self-recall, text/data first with official embeds, strict fail-closed quality gates with safe auto-update, and offline text/saved lessons. No accounts, social features, always-on behavioral backend, or routine per-lesson editorial workflow. Strict static hosting cannot provide dynamic replenishment without a small compute endpoint.
+
+Deployment target: **Vercel Hobby primary** (personal/non-commercial only while free), with **Netlify Free** as fallback. Keep the `/api/replenish` and catalog contracts provider-neutral. Planned Vercel services: Node.js Function, Queues, public Blob catalog shards, Upstash Redis free for cursors/locks, and optional Schedules prewarm. See `docs/vercel-plan.md`. Do not put learner profiles, events, or recommendation data on the server.
 ## Implementation
 
 - Keep the prototype dependency-free unless device testing or a concrete content/workflow need justifies a library.

@@ -29,6 +29,7 @@
 | Public product boundary | **Single-user local profile, no accounts** | No social feed, comments, public creator system, shared behavior, or multiuser backend. Each installation is personal. |
 | Quality and updates | **Strict gates + safe auto-update** | Fail closed on unclear rights, source quality, or structure. Pin source revisions, but replace a lesson when the new revision passes the same checks. Keep provenance/history and source-level kill switches. |
 | Offline behavior | **Offline text and saved lessons** | Cache the app shell, catalog metadata, text lessons, saved items, and progress. Third-party media stays online unless its specific license permits downloading and offline use. |
+| Deployment target | **Vercel primary; Netlify Free fallback** | Vercel Hobby is the primary personal/noncommercial target: Node Function for the low-buffer endpoint, Queues for replenishment, public Blob for catalog shards, Upstash Redis free for cursors/locks, and optional Schedules for prewarm. Keep the endpoint/catalog contract provider-neutral so Netlify Functions + Blobs can serve as fallback. Do not put learner profiles or events on the server. |
 
 ## 3. Resulting system
 
