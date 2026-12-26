@@ -12,5 +12,13 @@
     "ingest:wikipedia": "node scripts/ingest-wikipedia.js",
     "ingest:stats-nz": "node scripts/ingest-stats-nz.js"
   },
-  "license": "AGPL-3.0-or-later"
+  "license": "AGPL-3.0-or-later",
+  "dependencies": {
+    "@upstash/redis": "^1.41.1",
+    "@vercel/blob": "^3.0.1",
+    "@vercel/queue": "^0.12.1"
+  },
+  "overrides": {
+    "minimatch": "11.0.27"
+  }
 }
