@@ -54,6 +54,7 @@ export class FileIngestionStateStore extends MemoryIngestionStateStore {
     try {
       const data = JSON.parse(await readFile(this.path, 'utf8'));
       this.values = new Map(Object.entries(data.values || {}));
+      this.expiries = new Map(Object.entries(data.expiries || {}).map(([key, value]) => [key, Number(value)]));
       this.locks = new Map(Object.entries(data.locks || {}));
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
@@ -65,6 +66,7 @@ export class FileIngestionStateStore extends MemoryIngestionStateStore {
     const temporary = `${this.path}.tmp`;
     await writeFile(temporary, JSON.stringify({
       values: Object.fromEntries(this.values),
+      expiries: Object.fromEntries(this.expiries),
       locks: Object.fromEntries(this.locks),
     }, null, 2), 'utf8');
     await rename(temporary, this.path);

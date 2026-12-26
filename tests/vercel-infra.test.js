@@ -50,8 +50,8 @@ test('publishes immutable shard then index to Vercel Blob', async () => {
   const index = await repository.publish({ lessons: [lesson()], generatedAt: '2026-12-26T00:00:00.000Z' });
   assert.equal(index.firstShard, 'https://blob.example/catalog/shard-00001.json');
   assert.equal(writes.length, 2);
-  assert.equal(writes[0].pathname, index.firstShard);
-  assert.equal(writes[1].pathname, 'https://blob.example/catalog/index.json');
+  assert.equal(writes[0].pathname, 'catalog/shard-00001.json');
+  assert.equal(writes[1].pathname, 'catalog/index.json');
   assert.equal(JSON.parse(writes[1].body).shards[0].url, index.firstShard);
   assert.equal(writes[0].options.access, 'public');
   assert.equal((await repository.readIndex()).version, 1);
@@ -75,6 +75,17 @@ test('file state store persists cursors and locks across instances', async () =>
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('memory state store expires values and locks with TTLs', async () => {
+  const store = new MemoryIngestionStateStore();
+  await store.set('short-lived', 'value', { ttlSeconds: 0.01 });
+  const token = await store.acquireLock('short-lock', { ttlSeconds: 0.01 });
+  assert.ok(token);
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(await store.get('short-lived', null), null);
+  assert.ok(await store.acquireLock('short-lock', { ttlSeconds: 1 }));
+  assert.equal(await store.releaseLock('short-lock', token), false);
 });
 
 test('memory state store handles cursors and lock ownership', async () => {

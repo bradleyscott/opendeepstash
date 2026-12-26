@@ -1,9 +1,15 @@
 import { buildCatalog } from './build.js';
 
 export class VercelBlobCatalogRepository {
-  constructor({ baseUrl = process.env.CATALOG_PUBLIC_BASE_URL, putImpl, fetchImpl = fetch } = {}) {
+  constructor({
+    baseUrl = process.env.CATALOG_PUBLIC_BASE_URL,
+    pathPrefix = process.env.CATALOG_BLOB_PREFIX || 'catalog',
+    putImpl,
+    fetchImpl = fetch,
+  } = {}) {
     if (!baseUrl) throw new Error('CATALOG_PUBLIC_BASE_URL is required for Vercel Blob catalog storage');
     this.baseUrl = baseUrl.replace(/\/$/, '');
+    this.pathPrefix = pathPrefix.replace(/^\/|\/$/g, '') || 'catalog';
     this.putImpl = putImpl || defaultPut;
     this.fetchImpl = fetchImpl;
   }
@@ -12,10 +18,11 @@ export class VercelBlobCatalogRepository {
     const { index, shards } = buildCatalog({ lessons, shardSize, generatedAt, basePath: this.baseUrl });
 
     for (const shard of shards) {
-      const { url, ...body } = shard;
-      await this.putJson(url, body, 60 * 60 * 24 * 365);
+      const { url: _publicUrl, ...body } = shard;
+      const pathname = `${this.pathPrefix}/shard-${String(shard.index).padStart(5, '0')}.json`;
+      await this.putJson(pathname, body, 60 * 60 * 24 * 365);
     }
-    await this.putJson(index.firstShard ? `${this.baseUrl}/index.json` : `${this.baseUrl}/index.json`, index, 60);
+    await this.putJson(`${this.pathPrefix}/index.json`, index, 60);
     return index;
   }
 
@@ -42,8 +49,8 @@ export class VercelBlobCatalogRepository {
     return lessons;
   }
 
-  async putJson(url, value, cacheControlMaxAge) {
-    await this.putImpl(url, JSON.stringify(value, null, 2), {
+  async putJson(pathname, value, cacheControlMaxAge) {
+    await this.putImpl(pathname, JSON.stringify(value, null, 2), {
       access: 'public',
       allowOverwrite: true,
       contentType: 'application/json; charset=utf-8',
