@@ -32,13 +32,19 @@ const signals = {
   complete: { topic: 0.45, format: 0.2 },
   skip: { topic: -0.35, format: -0.08 },
   quiz_correct: { topic: 0.3, format: 0.1 },
+  recall_self: { topic: 0.1, format: 0.04 },
 };
 
 export function applySignal(profile, lesson, type, details = {}) {
   const next = cleanProfile(profile);
   if (!signals[type] && type !== 'view') return next;
 
-  const signal = signals[type] || { topic: 0, format: 0 };
+  let signal = signals[type] || { topic: 0, format: 0 };
+  if (type === 'recall_self') {
+    const weights = { again: -0.05, almost: 0.08, got_it: 0.15 };
+    const topicWeight = weights[details.rating] ?? 0;
+    signal = { topic: topicWeight, format: topicWeight / 3 };
+  }
   for (const topic of lesson.topics) {
     next.topics[topic] = clamp((next.topics[topic] || 0) + signal.topic / lesson.topics.length, -4, 6);
   }
@@ -57,7 +63,12 @@ export function applySignal(profile, lesson, type, details = {}) {
     }
   }
 
-  next.events.push({ lessonId: lesson.id, type, at: new Date().toISOString() });
+  next.events.push({
+    lessonId: lesson.id,
+    type,
+    at: new Date().toISOString(),
+    ...(details.rating ? { rating: details.rating } : {}),
+  });
   next.events = next.events.slice(-100);
   return next;
 }

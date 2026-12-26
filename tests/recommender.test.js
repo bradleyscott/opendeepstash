@@ -55,6 +55,13 @@ test('ranking penalizes immediate topic repetition', () => {
   assert.equal(ranked[1].id, 'history');
 });
 
+test('self-recall is recorded as a modest confidence signal', () => {
+  const profile = applySignal(emptyProfile(), science, 'recall_self', { rating: 'got_it' });
+  assert.ok(profile.topics.science > 0);
+  assert.ok(profile.topics.science < 0.2);
+  assert.equal(profile.events.at(-1).rating, 'got_it');
+});
+
 test('recommendations have human-readable explanations', () => {
   const profile = applySignal(emptyProfile(), science, 'like');
   assert.ok(describeScore(science, profile).some((reason) => reason.includes('boosted')));

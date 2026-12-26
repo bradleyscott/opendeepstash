@@ -179,6 +179,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .quiz-option:disabled { cursor: default; }
 .quiz-explanation { margin-top: 12px !important; padding: 12px; border-left: 3px solid var(--lesson-accent); background: var(--lesson-soft); font-size: .82rem !important; }
 
+.data-table-wrap { width: 100%; margin-top: auto; }
+.data-table-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; background: #fffefa; }
+.data-table-scroll table { width: 100%; border-collapse: collapse; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.data-table-scroll caption { padding: 10px 12px; text-align: left; color: var(--muted); font-size: .68rem; }
+.data-table-scroll th, .data-table-scroll td { padding: 8px 10px; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.data-table-scroll th { color: var(--lesson-accent); background: var(--lesson-soft); font-weight: 700; }
+.table-note { margin-top: 7px !important; font-size: .66rem !important; }
+.recall { width: 100%; margin-top: auto; }
+.recall-prompt { color: var(--ink) !important; font-weight: 600; }
+.secondary-button, .recall-rating { border: 1px solid var(--lesson-accent); border-radius: 12px; background: transparent; color: var(--lesson-accent); padding: 11px 14px; cursor: pointer; font-weight: 650; font-size: .8rem; }
+.recall-excerpt { margin: 14px 0 0; padding: 12px 14px; border-left: 3px solid var(--lesson-accent); background: var(--lesson-soft); color: #46554f; font-size: .8rem; line-height: 1.5; max-height: 30vh; overflow-y: auto; white-space: pre-line; }
+.recall-ratings { display: flex; gap: 8px; margin-top: 12px; }
+.recall-rating { flex: 1; padding-left: 8px; padding-right: 8px; }
+.recall-rating.selected { background: var(--lesson-accent); color: white; }
+
 .simulation { width: 100%; margin-top: auto; padding: 18px; background: color-mix(in srgb, var(--lesson-soft) 60%, white); border-radius: 17px; }
 .sim-result { display: flex; justify-content: space-between; align-items: end; gap: 10px; margin-bottom: 18px; }
 .sim-result span { font-size: .72rem; color: var(--muted); }

@@ -1,4 +1,5 @@
-import { lessons, topics } from './lessons.js';
+import { lessons as demoLessons, topics as demoTopics } from './lessons.js';
+import { CatalogClient } from './catalog-client.js';
 import { applySignal, cleanProfile, describeScore, emptyProfile, rankLessons } from './recommender.js';
 
 const PROFILE_KEY = 'openlearn.profile.v1';
@@ -16,6 +17,9 @@ const dialogs = {
 
 let profile = loadProfile();
 let saved = loadSaved();
+let lessonCatalog = [...demoLessons];
+let catalogClient = null;
+let loadingMore = false;
 let activeView = null;
 let toastTimer;
 const sessionSignals = new Set();
@@ -62,8 +66,12 @@ function renderFeed() {
   visibilityObserver.disconnect();
   feed.replaceChildren();
   activeView = null;
+  appendLessons(rankLessons(lessonCatalog, profile));
+}
 
-  for (const lesson of rankLessons(lessons, profile)) {
+function appendLessons(rankedLessons) {
+  for (const lesson of rankedLessons) {
+    if (feed.querySelector(`[data-lesson-id="${lesson.id}"]`)) continue;
     const fragment = template.content.cloneNode(true);
     const article = fragment.querySelector('.lesson');
     article.dataset.lessonId = lesson.id;
@@ -74,7 +82,7 @@ function renderFeed() {
     fragment.querySelector('.lesson-title').textContent = lesson.title;
 
     const source = fragment.querySelector('.source-link');
-    source.href = lesson.source.url;
+    source.href = lesson.source.revisionUrl || lesson.source.url;
     source.textContent = `${lesson.source.label} ↗`;
     source.title = `Source: ${lesson.source.label}`;
     const license = fragment.querySelector('.license-link');
@@ -257,7 +265,9 @@ function renderPage(page, lesson, index) {
   if (page.visual) section.append(renderVisual(page.visual));
   if (page.video) section.append(renderVideo(page.video));
   if (page.simulation === 'compound') section.append(renderCompoundSimulation());
+  if (page.dataTable) section.append(renderDataTable(page.dataTable));
   if (page.quiz) section.append(renderQuiz(page.quiz, lesson));
+  if (page.recall) section.append(renderRecall(page.recall, lesson));
 
   if (index < lesson.pages.length - 1) {
     const hint = document.createElement('span');
@@ -328,6 +338,86 @@ function renderCompoundSimulation() {
   return wrapper;
 }
 
+function renderDataTable(data) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'data-table-wrap';
+  const scroller = document.createElement('div');
+  scroller.className = 'data-table-scroll';
+  const table = document.createElement('table');
+  const caption = document.createElement('caption');
+  caption.textContent = data.caption;
+  table.append(caption);
+  const head = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+  data.columns.forEach((column) => {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = column;
+    headerRow.append(th);
+  });
+  head.append(headerRow);
+  const body = document.createElement('tbody');
+  data.rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    row.forEach((value) => {
+      const td = document.createElement('td');
+      td.textContent = value;
+      tr.append(td);
+    });
+    body.append(tr);
+  });
+  table.append(head, body);
+  scroller.append(table);
+  wrapper.append(scroller);
+  if (data.truncated) {
+    const note = document.createElement('p');
+    note.className = 'table-note';
+    note.textContent = 'Showing the first 12 returned rows. Open the source for the full dataset.';
+    wrapper.append(note);
+  }
+  return wrapper;
+}
+
+function renderRecall(recall, lesson) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'recall';
+  const prompt = document.createElement('p');
+  prompt.className = 'recall-prompt';
+  prompt.textContent = recall.prompt;
+  const revealButton = document.createElement('button');
+  revealButton.type = 'button';
+  revealButton.className = 'secondary-button';
+  revealButton.textContent = recall.answerLabel || 'Show source excerpt';
+  const excerpt = document.createElement('blockquote');
+  excerpt.className = 'recall-excerpt';
+  excerpt.textContent = recall.revealText;
+  excerpt.hidden = true;
+  const ratings = document.createElement('div');
+  ratings.className = 'recall-ratings';
+  ratings.hidden = true;
+
+  revealButton.addEventListener('click', () => {
+    excerpt.hidden = false;
+    ratings.hidden = false;
+    revealButton.hidden = true;
+  });
+  for (const rating of ['Again', 'Almost', 'Got it']) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'recall-rating';
+    button.textContent = rating;
+    button.addEventListener('click', () => {
+      record(lesson, 'recall_self', { rating: rating.toLowerCase().replace(' ', '_') }, true);
+      [...ratings.children].forEach((option) => { option.disabled = true; });
+      button.classList.add('selected');
+      showToast(`Self-recall recorded: ${rating}`);
+    });
+    ratings.append(button);
+  }
+  wrapper.append(prompt, revealButton, excerpt, ratings);
+  return wrapper;
+}
+
 function renderQuiz(quiz, lesson) {
   const wrapper = document.createElement('div');
   wrapper.className = 'quiz';
@@ -361,14 +451,55 @@ function renderQuiz(quiz, lesson) {
 
 function handleVisibility(entries) {
   for (const entry of entries) {
-    const lesson = lessons.find((item) => item.id === entry.target.dataset.lessonId);
+    const lesson = lessonCatalog.find((item) => item.id === entry.target.dataset.lessonId);
+    if (!lesson) continue;
     if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
       if (activeView && activeView.lesson.id !== lesson.id) finishActiveView();
       activeView = { lesson, startedAt: performance.now() };
+      maybeLoadMore(lesson);
     } else if (activeView?.lesson.id === lesson.id && !entry.isIntersecting) {
       finishActiveView();
       entry.target.querySelectorAll('video').forEach((video) => video.pause());
     }
+  }
+}
+
+async function initializeCatalog() {
+  catalogClient = new CatalogClient({
+    seenIds: profile.events.map((event) => event.lessonId),
+  });
+  loadingMore = true;
+  try {
+    const { lessons: initialLessons } = await catalogClient.nextBatch();
+    if (initialLessons.length) {
+      lessonCatalog = initialLessons;
+      showToast(`${initialLessons.length} trusted source lessons loaded`);
+    }
+  } catch {
+    // The bundled demo remains available when no generated catalog exists.
+  } finally {
+    loadingMore = false;
+  }
+}
+
+async function maybeLoadMore(lesson) {
+  if (!catalogClient || loadingMore || !catalogClient.hasMore) return;
+  const articles = [...feed.querySelectorAll('.lesson')];
+  const activeIndex = articles.findIndex((article) => article.dataset.lessonId === lesson.id);
+  if (activeIndex < 0 || activeIndex < articles.length - 3) return;
+
+  loadingMore = true;
+  try {
+    const { lessons: newLessons } = await catalogClient.nextBatch();
+    if (newLessons.length) {
+      lessonCatalog = [...lessonCatalog, ...newLessons];
+      appendLessons(rankLessons(newLessons, profile));
+      showToast(`${newLessons.length} more lessons loaded`);
+    }
+  } catch {
+    showToast('Could not load more lessons. Your current feed is still available.');
+  } finally {
+    loadingMore = false;
   }
 }
 
@@ -423,6 +554,14 @@ function openReading(lesson) {
       });
       section.append(list);
     }
+    if (page.dataTable) section.append(renderDataTable(page.dataTable));
+    if (page.recall) {
+      const prompt = document.createElement('h3');
+      prompt.textContent = page.recall.prompt;
+      const answer = document.createElement('blockquote');
+      answer.textContent = page.recall.revealText;
+      section.append(prompt, answer);
+    }
     if (page.quiz) {
       const question = document.createElement('h3');
       question.textContent = page.quiz.question;
@@ -434,7 +573,7 @@ function openReading(lesson) {
   });
 
   const source = document.createElement('a');
-  source.href = lesson.source.url;
+  source.href = lesson.source.revisionUrl || lesson.source.url;
   source.target = '_blank';
   source.rel = 'noopener noreferrer';
   source.textContent = `Read the original source: ${lesson.source.label} ↗`;
@@ -464,7 +603,7 @@ function openWhy(lesson) {
 function openSaved() {
   const list = document.querySelector('#saved-list');
   list.replaceChildren();
-  const savedLessons = lessons.filter((lesson) => saved.has(lesson.id));
+  const savedLessons = lessonCatalog.filter((lesson) => saved.has(lesson.id));
   if (!savedLessons.length) {
     const empty = document.createElement('p');
     empty.className = 'empty-state';
@@ -493,7 +632,7 @@ function openProfile() {
   const correct = profile.events.filter((event) => event.type === 'quiz_correct').length;
   content.innerHTML = `
     <div class="profile-stats"><div class="profile-stat"><strong>${completed}</strong><span>lesson completions</span></div><div class="profile-stat"><strong>${correct}</strong><span>correct recalls</span></div><div class="profile-stat"><strong>${saved.size}</strong><span>saved lessons</span></div></div>
-    <h3>Topic affinity</h3><div class="affinity-list">${topics.map((topic) => {
+    <h3>Topic affinity</h3><div class="affinity-list">${getTopics().map((topic) => {
       const value = profile.topics[topic] || 0;
       const width = Math.min(100, Math.max(3, Math.abs(value) / 4 * 100));
       return `<div class="affinity-row"><span>${topic}</span><div class="affinity-track"><div class="affinity-fill" style="width:${width}%"></div></div><span>${value > 0 ? '+' : ''}${value.toFixed(1)}</span></div>`;
@@ -505,7 +644,7 @@ function openProfile() {
 function renderTopicOptions() {
   const container = document.querySelector('#topic-options');
   container.replaceChildren();
-  for (const topic of topics) {
+  for (const topic of getTopics()) {
     const label = document.createElement('label');
     label.className = 'topic-option';
     const input = document.createElement('input');
@@ -518,6 +657,11 @@ function renderTopicOptions() {
     container.append(label);
   }
   document.querySelector('#exploration').value = Math.round(profile.exploration * 100);
+}
+
+function getTopics() {
+  const catalogTopics = lessonCatalog.flatMap((lesson) => lesson.topics);
+  return [...new Set([...demoTopics, ...catalogTopics])].sort((a, b) => a.localeCompare(b));
 }
 
 function showToast(message) {
@@ -559,6 +703,7 @@ document.querySelector('#reset-profile').addEventListener('click', () => {
 });
 
 window.addEventListener('pagehide', finishActiveView);
+await initializeCatalog();
 renderFeed();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

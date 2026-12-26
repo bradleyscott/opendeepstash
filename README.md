@@ -39,7 +39,9 @@ Create a Stats NZ subscription key at <https://portal.apis.stats.govt.nz/how-to-
 
 - Vertical, snap-based lesson feed with nested horizontal lesson pages.
 - Short video, CSS/SVG motion lessons, paginated explanations, quizzes, and an interactive compound-growth model.
-- Local personalization from topic choices, saves, “more/less,” completion, bounded dwell time, skips, and quiz results.
+- Local personalization from topic choices, saves, “more/less,” completion, bounded dwell time, skips, quiz/recall results, and self-rated recall confidence.
+- Progressive generated-catalog loading in ranked batches when the learner gets close to the end; validated source lessons fall back to bundled demos when no catalog exists.
+- Data-table pages and source-excerpt self-recall with Again / Almost / Got it.
 - Topic diversity penalties and an adjustable exploration setting.
 - “Why this?” explanations, an inspectable learning profile, saved lessons, and full local reset.
 - Browser local storage only: no account, analytics, backend, or remote behavioral events.
@@ -54,6 +56,10 @@ The NASA video and poster require a network connection. Streaming the video cont
 - `app.js` — rendering, interaction, local event capture, and persistence.
 - `lessons.js` — six demo lessons with per-lesson source and rights metadata.
 - `recommender.js` — pure, tested content-based ranking and profile updates.
+- `catalog-client.js` — progressive, validated catalog shard client.
+- `src/catalog/` — lesson schema and atomic static-catalog writer.
+- `src/ingestion/` — HTTP cache/retry helpers and Wikipedia/Stats NZ adapters.
+- `scripts/` — ingestion entry points.
 - `sw.js` — offline shell cache.
 - `tests/recommender.test.js` — recommendation behavior tests.
 - `docs/initial-sources.md` — curated global and New Zealand source pack, rights lanes, guardrails, and starter items.
