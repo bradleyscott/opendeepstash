@@ -68,8 +68,8 @@ test('builds an extractive lesson with concise one-idea cards and provenance', (
   assert.equal(lesson.pages[0].image.credit, 'Example Author');
   assert.equal(lesson.pages[0].image.license, 'CC BY-SA 4.0');
   assert.deepEqual(lesson.provenance.assets, [lesson.pages[0].image]);
-  assert.equal(lesson.contentVersion, '123456-v3');
-  assert.equal(lesson.provenance.presentationVersion, 3);
+  assert.equal(lesson.contentVersion, '123456-v4');
+  assert.equal(lesson.provenance.presentationVersion, 4);
   assert.equal(lesson.pages[0].kicker, 'Overview');
   assert.equal(lesson.source.revisionUrl, 'https://en.wikipedia.org/w/index.php?title=Confirmation%20bias&oldid=123456');
   assert.equal(lesson.provenance.qualityClass, 'Featured article');
@@ -167,6 +167,22 @@ test('accepts only reusable Commons image licenses and extracts credit metadata'
     }],
   });
   assert.equal(rejected, null);
+
+  const publicDomainSvg = buildImageAsset({
+    title: 'File:Old diagram.svg',
+    missing: true,
+    imageinfo: [{
+      thumburl: 'https://thumb.wikimedia.org/old-diagram.png',
+      descriptionurl: 'https://commons.wikimedia.org/wiki/File:Old_diagram.svg',
+      extmetadata: {
+        LicenseShortName: { value: 'Public domain' },
+        UsageTerms: { value: 'Public domain' },
+        Artist: { value: 'Painter' },
+      },
+    }],
+  });
+  assert.equal(publicDomainSvg.license, 'Public domain');
+  assert.equal(publicDomainSvg.licenseUrl, publicDomainSvg.pageUrl);
 });
 
 test('pagination preserves all wording when chunks are rejoined', () => {

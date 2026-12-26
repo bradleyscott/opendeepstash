@@ -6,7 +6,7 @@ import { FileIngestionStateStore } from '../state/file-store.js';
 import { fetchJson } from './http.js';
 
 const API_URL = 'https://en.wikipedia.org/w/api.php';
-export const PRESENTATION_VERSION = 3;
+export const PRESENTATION_VERSION = 4;
 export const DEFAULT_WIKIPEDIA_DISCOVERY = [
   { category: 'Category:FA-Class physics articles', namespace: 1, topic: 'Physics' },
   { category: 'Category:FA-Class Biology articles', namespace: 1, topic: 'Biology' },
@@ -297,7 +297,6 @@ export async function fetchLeadImageAssets(pages, options = {}) {
       continue;
     }
     for (const imagePage of data.query?.pages || []) {
-      if (imagePage.missing !== undefined) continue;
       const asset = buildImageAsset(imagePage);
       if (!asset) continue;
       for (const item of byKey.get(normalizeFileKey(imagePage.title)) || []) {
@@ -317,15 +316,18 @@ export function buildImageAsset(imagePage) {
   const metadata = info.extmetadata || {};
   const license = stripHtml(metadataValue(metadata.LicenseShortName));
   const usage = stripHtml(metadataValue(metadata.UsageTerms));
-  const licenseUrl = metadataValue(metadata.LicenseUrl).trim();
   const credit = stripHtml(metadataValue(metadata.Artist));
-  if (!license || !credit || !/^https:\/\//.test(licenseUrl)) return null;
-  if (!isAllowedImageLicense(license, usage, licenseUrl)) return null;
-
   const url = info.thumburl || info.url;
   const pageUrl = info.descriptionurl;
   if (!url || !pageUrl || !/^https:\/\//.test(url)) return null;
   if (!/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/.test(pageUrl)) return null;
+
+  let licenseUrl = metadataValue(metadata.LicenseUrl).trim();
+  if (!licenseUrl && /^(?:Public domain|PD(?:-|$)|No known copyright)/i.test(license)) {
+    licenseUrl = pageUrl;
+  }
+  if (!license || !credit || !/^https:\/\//.test(licenseUrl)) return null;
+  if (!isAllowedImageLicense(license, usage, licenseUrl)) return null;
 
   const description = stripHtml(metadataValue(metadata.ImageDescription)) || stripHtml(metadataValue(metadata.ObjectName));
   return {
