@@ -29,6 +29,19 @@ export class VercelBlobCatalogRepository {
     return response.json();
   }
 
+  async readLessons() {
+    const index = await this.readIndex();
+    if (!index) return [];
+    const lessons = [];
+    for (const shard of index.shards || []) {
+      const response = await this.fetchImpl(shard.url, { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error(`Catalog shard read failed with HTTP ${response.status}`);
+      const body = await response.json();
+      lessons.push(...(body.lessons || []));
+    }
+    return lessons;
+  }
+
   async putJson(url, value, cacheControlMaxAge) {
     await this.putImpl(url, JSON.stringify(value, null, 2), {
       access: 'public',

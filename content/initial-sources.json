@@ -25,6 +25,14 @@
         "Attribute Wikipedia contributors, provide the permanent revision URL, link the license, and state the changes made.",
         "License the adapted lesson under CC BY-SA 4.0 or a compatible license."
       ],
+      "discovery": [
+        {
+          "category": "Category:Featured articles",
+          "topic": "General knowledge",
+          "sort": "timestamp",
+          "direction": "desc"
+        }
+      ],
       "seeds": [
         {
           "title": "Confirmation bias",

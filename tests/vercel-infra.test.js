@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { VercelBlobCatalogRepository } from '../src/catalog/vercel-blob-repository.js';
+import { FileIngestionStateStore } from '../src/state/file-store.js';
 import { MemoryIngestionStateStore } from '../src/state/memory-store.js';
 import { UpstashIngestionStateStore } from '../src/state/upstash-store.js';
 
@@ -51,6 +55,26 @@ test('publishes immutable shard then index to Vercel Blob', async () => {
   assert.equal(JSON.parse(writes[1].body).shards[0].url, index.firstShard);
   assert.equal(writes[0].options.access, 'public');
   assert.equal((await repository.readIndex()).version, 1);
+});
+
+test('file state store persists cursors and locks across instances', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'openlearn-state-'));
+  const path = join(directory, 'state.json');
+  try {
+    const first = new FileIngestionStateStore({ path });
+    await first.set('source:wikipedia:cursor', { cmcontinue: 'page-2' });
+    await first.increment('catalog:ready-count', 3);
+    const token = await first.acquireLock('content:lock');
+    assert.ok(token);
+
+    const second = new FileIngestionStateStore({ path });
+    assert.deepEqual(await second.get('source:wikipedia:cursor'), { cmcontinue: 'page-2' });
+    assert.equal(await second.get('catalog:ready-count'), 3);
+    assert.equal(await second.acquireLock('content:lock'), null);
+    assert.equal(await second.releaseLock('content:lock', token), true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('memory state store handles cursors and lock ownership', async () => {

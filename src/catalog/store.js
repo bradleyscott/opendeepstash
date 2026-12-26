@@ -18,6 +18,23 @@ export async function readJson(path) {
   return JSON.parse(await readFile(path, 'utf8'));
 }
 
+export async function readCatalogLessons({ outputDir = 'catalog' } = {}) {
+  let index;
+  try {
+    index = await readJson(join(outputDir, 'index.json'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+  const lessons = [];
+  for (const shard of index.shards || []) {
+    const filename = shard.url.split('/').pop();
+    const body = await readJson(join(outputDir, filename));
+    lessons.push(...(body.lessons || []));
+  }
+  return lessons;
+}
+
 function shardFilename(number) {
   return `shard-${String(number).padStart(5, '0')}.json`;
 }

@@ -1,10 +1,23 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { writeCatalog } from '../catalog/store.js';
+import { readCatalogLessons, writeCatalog } from '../catalog/store.js';
+import { mergeLessons } from '../catalog/merge.js';
 import { fetchText } from './http.js';
 
-export async function ingestStatsNz({ configPath = 'content/stats-nz-series.json', outputDir = 'catalog', cacheDir = '.cache/stats-nz', apiKey = process.env.STATS_NZ_API_KEY, shardSize = 20, fetchOptions = {}, write = true } = {}) {
+export async function ingestStatsNz({
+  configPath = 'content/stats-nz-series.json',
+  outputDir = 'catalog',
+  cacheDir = '.cache/stats-nz',
+  apiKey = process.env.STATS_NZ_API_KEY,
+  shardSize = 20,
+  fetchOptions = {},
+  write = true,
+  catalogRepository = null,
+} = {}) {
   const series = JSON.parse(await readFile(configPath, 'utf8'));
+  const existing = catalogRepository
+    ? await catalogRepository.readLessons()
+    : write ? await readCatalogLessons({ outputDir }) : [];
   const published = [];
   const skipped = [];
   const retrievedAt = new Date().toISOString();
@@ -13,14 +26,25 @@ export async function ingestStatsNz({ configPath = 'content/stats-nz-series.json
     try {
       validateStatsConfig(config);
       const table = await fetchStatsNzTable(config, { apiKey, cacheDir, ...fetchOptions });
-      published.push(buildStatsNzLesson(config, table, retrievedAt));
+      const lesson = buildStatsNzLesson(config, table, retrievedAt);
+      const current = existing.find((item) => item.id === lesson.id);
+      if (current && current.contentVersion === lesson.contentVersion) {
+        skipped.push({ title: config.title || config.id, reason: 'Unchanged since last run' });
+        continue;
+      }
+      published.push(lesson);
     } catch (error) {
       skipped.push({ title: config.title || config.id, reason: error.message });
     }
   }
 
-  const index = write ? await writeCatalog({ outputDir, lessons: published, shardSize, generatedAt: retrievedAt }) : null;
-  return { published, skipped, index };
+  const merged = mergeLessons(existing, published);
+  const index = published.length && (catalogRepository || write)
+    ? catalogRepository
+      ? await catalogRepository.publish({ lessons: merged, shardSize, generatedAt: retrievedAt })
+      : await writeCatalog({ outputDir, lessons: merged, shardSize, generatedAt: retrievedAt })
+    : null;
+  return { published, skipped, index, mergedCount: merged.length };
 }
 
 export async function fetchStatsNzTable(config, { apiKey, cacheDir, ...options } = {}) {

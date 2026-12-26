@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   buildWikipediaLesson,
   chunkParagraphs,
+  discoverWikipediaCandidates,
   evaluateWikipediaQuality,
+  ingestWikipedia,
   parseWikipediaSections,
 } from '../src/ingestion/wikipedia.js';
+import { MemoryIngestionStateStore } from '../src/state/memory-store.js';
 
 const extract = `Confirmation bias is the tendency to favor information that confirms existing beliefs. This paragraph is long enough to be selected as a substantive introduction for testing purposes and remains unchanged.\n\n== Definition ==\nPeople tend to search for evidence that supports what they already believe. This paragraph is also long enough to be selected as a useful source section for the lesson.\n\nA second paragraph explains the same idea using a concrete example from an experiment.\n\n== References ==\nThis section must not become a lesson page because it is only a bibliography.\n`;
 
@@ -51,4 +57,100 @@ test('pagination preserves all wording when chunks are rejoined', () => {
   const chunks = chunkParagraphs(paragraphs, 100);
   assert.ok(chunks.length > 2);
   assert.equal(chunks.flat().join(' '), paragraphs.join(' ').replace(/\s+/g, ' ').trim());
+});
+
+function fakePage(pageid, title, revision) {
+  return {
+    pageid,
+    title,
+    fullurl: `https://en.wikipedia.org/wiki/${encodeURIComponent(title)}`,
+    extract: `${title} is a featured topic with enough words to make a substantive introductory paragraph for an automated lesson. It remains unchanged in this fixture.\n\n== Details ==\n${title} has a detailed section with enough content to be selected as a lesson page by the deterministic adapter. This text is preserved without rewriting.\n\nAnother paragraph provides additional explanation for the reader and satisfies the section length threshold.`,
+    revisions: [{ revid: revision, timestamp: '2026-12-20T00:00:00Z' }],
+    categories: [{ title: 'Category:Featured articles' }],
+  };
+}
+
+function jsonResponse(data) {
+  return {
+    ok: true,
+    status: 200,
+    headers: { get: () => null },
+    json: async () => data,
+  };
+}
+
+function incrementalFetch() {
+  const pages = new Map([
+    ['Alpha', fakePage(1, 'Alpha', 101)],
+    ['Beta', fakePage(2, 'Beta', 102)],
+    ['Gamma', fakePage(3, 'Gamma', 103)],
+  ]);
+  return async (input) => {
+    const url = new URL(String(input));
+    if (url.searchParams.get('list') === 'categorymembers') {
+      if (url.searchParams.get('cmcontinue')) {
+        return jsonResponse({ query: { categorymembers: [{ pageid: 3, ns: 0, title: 'Gamma' }] } });
+      }
+      return jsonResponse({
+        query: { categorymembers: [{ pageid: 1, ns: 0, title: 'Alpha' }, { pageid: 2, ns: 0, title: 'Beta' }] },
+        continue: { cmcontinue: 'page-2' },
+      });
+    }
+    const title = url.searchParams.get('titles');
+    return jsonResponse({ query: { pages: [pages.get(title)] } });
+  };
+}
+
+test('discovers category members and persists the cursor', async () => {
+  const stateStore = new MemoryIngestionStateStore();
+  const fetchOptions = { fetchImpl: incrementalFetch(), sleepImpl: async () => {}, cacheDir: null };
+  const first = await discoverWikipediaCandidates({ category: 'Category:Featured articles', stateStore, fetchOptions });
+  assert.deepEqual(first.map((item) => item.title), ['Alpha', 'Beta']);
+  const second = await discoverWikipediaCandidates({ category: 'Category:Featured articles', stateStore, fetchOptions });
+  assert.deepEqual(second.map((item) => item.title), ['Gamma']);
+  assert.deepEqual(await discoverWikipediaCandidates({ category: 'Category:Featured articles', stateStore, fetchOptions }), []);
+});
+
+test('ingests only new lessons on successive runs and merges the catalog', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'openlearn-wiki-'));
+  const manifestPath = join(directory, 'sources.json');
+  await writeFile(manifestPath, JSON.stringify({
+    sources: [{
+      id: 'wikipedia',
+      seeds: [],
+      discovery: [{ category: 'Category:Featured articles', topic: 'General knowledge' }],
+    }],
+  }));
+  const stateStore = new MemoryIngestionStateStore();
+  const lessons = [];
+  const catalogRepository = {
+    readLessons: async () => lessons,
+    publish: async ({ lessons: next }) => {
+      lessons.splice(0, lessons.length, ...next);
+      return { lessonCount: lessons.length };
+    },
+  };
+  const options = {
+    manifestPath,
+    cacheDir: null,
+    maxCandidates: 2,
+    stateStore,
+    catalogRepository,
+    fetchOptions: { fetchImpl: incrementalFetch(), sleepImpl: async () => {} },
+  };
+  try {
+    const first = await ingestWikipedia(options);
+    assert.deepEqual(first.published.map((lesson) => lesson.title), ['Alpha', 'Beta']);
+    assert.equal(first.mergedCount, 2);
+
+    const second = await ingestWikipedia({ ...options, maxCandidates: 5 });
+    assert.deepEqual(second.published.map((lesson) => lesson.title), ['Gamma']);
+    assert.deepEqual(lessons.map((lesson) => lesson.title).sort(), ['Alpha', 'Beta', 'Gamma']);
+
+    const third = await ingestWikipedia({ ...options, maxCandidates: 5 });
+    assert.deepEqual(third.published, []);
+    assert.equal(third.mergedCount, 3);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

@@ -1,9 +1,14 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { writeCatalog } from '../catalog/store.js';
+import { readCatalogLessons, writeCatalog } from '../catalog/store.js';
+import { mergeLessons } from '../catalog/merge.js';
+import { FileIngestionStateStore } from '../state/file-store.js';
 import { fetchJson } from './http.js';
 
 const API_URL = 'https://en.wikipedia.org/w/api.php';
+export const DEFAULT_WIKIPEDIA_DISCOVERY = [
+  { category: 'Category:Featured articles', topic: 'General knowledge', sort: 'timestamp', direction: 'desc' },
+];
 const QUALITY_CATEGORIES = new Map([
   ['Category:Featured articles', { label: 'Featured article', score: 0.98 }],
   ['Category:Good articles', { label: 'Good article', score: 0.93 }],
@@ -25,31 +30,137 @@ const SEVERE_MAINTENANCE = [
   /wikipedia articles needing clarification/i,
 ];
 
-export async function ingestWikipedia({ manifestPath = 'content/initial-sources.json', outputDir = 'catalog', cacheDir = '.cache/wikipedia', shardSize = 20, fetchOptions = {}, write = true } = {}) {
+export async function ingestWikipedia({
+  manifestPath = 'content/initial-sources.json',
+  outputDir = 'catalog',
+  cacheDir = '.cache/wikipedia',
+  shardSize = 20,
+  fetchOptions = {},
+  write = true,
+  stateStore = new FileIngestionStateStore(),
+  catalogRepository = null,
+  maxCandidates = 20,
+} = {}) {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   const source = manifest.sources.find((item) => item.id === 'wikipedia');
   if (!source) throw new Error('Wikipedia source is missing from the manifest');
 
-  const published = [];
-  const skipped = [];
-  const retrievedAt = new Date().toISOString();
-
-  for (const seed of source.seeds) {
-    try {
-      const page = await fetchWikipediaPage(seed.title, { cacheDir, ...fetchOptions });
-      const quality = evaluateWikipediaQuality(page);
-      if (quality.skipReason) {
-        skipped.push({ title: seed.title, reason: quality.skipReason });
-        continue;
-      }
-      published.push(buildWikipediaLesson(page, seed, quality, retrievedAt));
-    } catch (error) {
-      skipped.push({ title: seed.title, reason: error.message });
+  const existing = catalogRepository
+    ? await catalogRepository.readLessons()
+    : write ? await readCatalogLessons({ outputDir }) : [];
+  const publishedIds = new Set(await stateStore.get('wikipedia:published-ids', []));
+  const publishedTitles = new Set(await stateStore.get('wikipedia:published-titles', []));
+  const rejectedIds = new Set(await stateStore.get('wikipedia:rejected-ids', []));
+  const rejectedTitles = new Set(await stateStore.get('wikipedia:rejected-titles', []));
+  for (const lesson of existing) {
+    if (lesson.provenance?.sourceId === 'wikipedia') {
+      publishedIds.add(lesson.provenance.sourceItemId);
+      publishedTitles.add(lesson.title);
     }
   }
 
-  const index = write ? await writeCatalog({ outputDir, lessons: published, shardSize, generatedAt: retrievedAt }) : null;
-  return { published, skipped, index };
+  const seeds = source.seeds || [];
+  const candidates = [];
+  const seenTitles = new Set();
+  const addCandidate = (title, topic) => {
+    if (!title || seenTitles.has(title) || publishedTitles.has(title) || rejectedTitles.has(title)) return;
+    seenTitles.add(title);
+    candidates.push({ title, topic });
+  };
+  for (const seed of seeds) addCandidate(seed.title, seed.topic || 'General knowledge');
+
+  const discovery = source.discovery?.length ? source.discovery : DEFAULT_WIKIPEDIA_DISCOVERY;
+  const skipped = [];
+  for (const category of discovery) {
+    if (candidates.length >= maxCandidates) break;
+    try {
+      const found = await discoverWikipediaCandidates({
+        category: category.category,
+        topic: category.topic || 'General knowledge',
+        sort: category.sort || 'timestamp',
+        direction: category.direction || 'desc',
+        stateStore,
+        limit: maxCandidates,
+        fetchOptions: { cacheDir, ...fetchOptions },
+      });
+      for (const candidate of found) addCandidate(candidate.title, candidate.topic);
+    } catch (error) {
+      skipped.push({ title: `discovery:${category.category}`, reason: error.message });
+    }
+  }
+
+  const published = [];
+  const retrievedAt = new Date().toISOString();
+  for (const candidate of candidates.slice(0, maxCandidates)) {
+    try {
+      const page = await fetchWikipediaPage(candidate.title, { cacheDir, ...fetchOptions });
+      const pageId = String(page.pageid);
+      if (publishedIds.has(pageId)) {
+        publishedTitles.add(page.title);
+        continue;
+      }
+      const quality = evaluateWikipediaQuality(page);
+      if (quality.skipReason) {
+        rejectedIds.add(pageId);
+        rejectedTitles.add(page.title);
+        skipped.push({ title: page.title, reason: quality.skipReason });
+        continue;
+      }
+      published.push(buildWikipediaLesson(page, { topic: candidate.topic }, quality, retrievedAt));
+      publishedIds.add(pageId);
+      publishedTitles.add(page.title);
+    } catch (error) {
+      skipped.push({ title: candidate.title, reason: error.message });
+    }
+  }
+
+  await stateStore.set('wikipedia:rejected-ids', [...rejectedIds]);
+  await stateStore.set('wikipedia:rejected-titles', [...rejectedTitles]);
+
+  const merged = mergeLessons(existing, published);
+  let index = null;
+  if (published.length && (catalogRepository || write)) {
+    index = catalogRepository
+      ? await catalogRepository.publish({ lessons: merged, shardSize, generatedAt: retrievedAt })
+      : await writeCatalog({ outputDir, lessons: merged, shardSize, generatedAt: retrievedAt });
+    await stateStore.set('wikipedia:published-ids', [...publishedIds]);
+    await stateStore.set('wikipedia:published-titles', [...publishedTitles]);
+  }
+  return { published, skipped, index, mergedCount: merged.length };
+}
+
+export async function discoverWikipediaCandidates({ category, topic = 'General knowledge', sort = 'timestamp', direction = 'desc', stateStore, limit = 20, fetchOptions = {} } = {}) {
+  const cursorKey = `wikipedia:cursor:${slugify(category)}:${sort}:${direction}`;
+  const cursor = await stateStore.get(cursorKey, {});
+  if (cursor.done) return [];
+
+  const url = new URL(API_URL);
+  const params = new URLSearchParams({
+    action: 'query',
+    format: 'json',
+    formatversion: '2',
+    list: 'categorymembers',
+    cmtitle: category,
+    cmtype: 'page',
+    cmnamespace: '0',
+    cmlimit: String(Math.min(Math.max(1, limit), 50)),
+    cmprop: 'ids|title',
+    cmsort: sort,
+    cmdir: direction,
+  });
+  if (cursor.cmcontinue) params.set('cmcontinue', cursor.cmcontinue);
+  url.search = params.toString();
+  const data = await fetchJson(url, fetchOptions);
+  const next = data.continue?.cmcontinue || null;
+  await stateStore.set(cursorKey, next ? { cmcontinue: next } : { done: true });
+
+  return (data.query?.categorymembers || [])
+    .filter((member) => member.title)
+    .map((member) => ({ title: member.title, topic }));
+}
+
+function slugify(value) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
 export async function fetchWikipediaPage(title, options = {}) {

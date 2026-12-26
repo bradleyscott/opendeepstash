@@ -1,21 +1,20 @@
-import { writeCatalog } from '../src/catalog/store.js';
+import { LocalCatalogRepository } from '../src/catalog/local-repository.js';
 import { ingestWikipedia } from '../src/ingestion/wikipedia.js';
 import { ingestStatsNz } from '../src/ingestion/stats-nz.js';
 
-const generatedAt = new Date().toISOString();
-const wikipedia = await ingestWikipedia({ write: false });
+const repository = new LocalCatalogRepository({ outputDir: 'catalog' });
+const wikipedia = await ingestWikipedia({ catalogRepository: repository });
 const statsNz = process.env.STATS_NZ_API_KEY
-  ? await ingestStatsNz({ write: false })
+  ? await ingestStatsNz({ catalogRepository: repository })
   : { published: [], skipped: [{ title: 'Stats NZ', reason: 'Skipped: STATS_NZ_API_KEY is not set' }] };
-const published = [...wikipedia.published, ...statsNz.published];
-const index = await writeCatalog({ outputDir: 'catalog', lessons: published, generatedAt });
+const index = await repository.readIndex();
 
 console.log(JSON.stringify({
   published: {
     wikipedia: wikipedia.published.length,
     statsNz: statsNz.published.length,
-    total: published.length,
+    total: wikipedia.published.length + statsNz.published.length,
   },
   skipped: [...wikipedia.skipped, ...statsNz.skipped],
-  catalog: { lessons: index.lessonCount, shards: index.shardCount, generatedAt },
+  catalog: index ? { lessons: index.lessonCount, shards: index.shardCount, generatedAt: index.generatedAt } : null,
 }, null, 2));
