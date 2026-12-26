@@ -25,10 +25,96 @@
         "Attribute Wikipedia contributors, provide the permanent revision URL, link the license, and state the changes made.",
         "License the adapted lesson under CC BY-SA 4.0 or a compatible license."
       ],
+      "discoveryPerRun": 5,
       "discovery": [
         {
-          "category": "Category:Featured articles",
-          "topic": "General knowledge",
+          "category": "Category:FA-Class physics articles",
+          "namespace": 1,
+          "topic": "Physics",
+          "sort": "timestamp",
+          "direction": "desc"
+        },
+        {
+          "category": "Category:FA-Class Biology articles",
+          "namespace": 1,
+          "topic": "Biology",
+          "sort": "timestamp",
+          "direction": "desc"
+        },
+        {
+          "category": "Category:FA-Class psychology articles",
+          "namespace": 1,
+          "topic": "Psychology",
+          "sort": "timestamp",
+          "direction": "desc"
+        },
+        {
+          "category": "Category:FA-Class Astronomy articles",
+          "namespace": 1,
+          "topic": "Astronomy",
+          "sort": "timestamp",
+          "direction": "desc"
+        },
+        {
+          "category": "Category:FA-Class Economics articles",
+          "namespace": 1,
+          "topic": "Economics",
+          "sort": "timestamp",
+          "direction": "desc"
+        },
+        {
+          "category": "Category:FA-Class Philosophy articles",
+          "namespace": 1,
+          "topic": "Philosophy",
+          "sort": "timestamp",
+          "direction": "desc"
+        },
+        {
+          "category": "Category:FA-Class Mathematics articles",
+          "namespace": 1,
+          "topic": "Mathematics",
+          "sort": "timestamp",
+          "direction": "desc"
+        },
+        {
+          "category": "Category:FA-Class Computer science articles",
+          "namespace": 1,
+          "topic": "Computer science",
+          "sort": "timestamp",
+          "direction": "desc"
+        },
+        {
+          "category": "Category:FA-Class Chemistry articles",
+          "namespace": 1,
+          "topic": "Chemistry",
+          "sort": "timestamp",
+          "direction": "desc"
+        },
+        {
+          "category": "Category:FA-Class Medicine articles",
+          "namespace": 1,
+          "topic": "Medicine",
+          "sort": "timestamp",
+          "direction": "desc"
+        },
+        {
+          "category": "Category:FA-Class History articles",
+          "namespace": 1,
+          "topic": "History",
+          "sort": "timestamp",
+          "direction": "desc"
+        },
+        {
+          "category": "Category:FA-Class Engineering articles",
+          "namespace": 1,
+          "topic": "Engineering",
+          "sort": "timestamp",
+          "direction": "desc"
+        },
+        {
+          "category": "Category:FA-Class Linguistics articles",
+          "namespace": 1,
+          "topic": "Linguistics",
           "sort": "timestamp",
           "direction": "desc"
         }

@@ -4,12 +4,14 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  buildClozeItem,
   buildWikipediaLesson,
   chunkParagraphs,
   discoverWikipediaCandidates,
   evaluateWikipediaQuality,
   ingestWikipedia,
   parseWikipediaSections,
+  splitSourceSentences,
 } from '../src/ingestion/wikipedia.js';
 import { MemoryIngestionStateStore } from '../src/state/memory-store.js';
 
@@ -44,11 +46,11 @@ test('quality gates accept Featured articles and reject maintenance-tagged conte
 test('builds an extractive lesson with concise one-idea cards and provenance', () => {
   const lesson = buildWikipediaLesson(page(), { topic: 'Psychology' }, { label: 'Featured article', score: 0.98 }, '2026-12-26T00:00:00.000Z');
   assert.equal(lesson.id, 'wikipedia-59160');
-  assert.equal(lesson.contentVersion, '123456-v2');
-  assert.equal(lesson.provenance.presentationVersion, 2);
+  assert.equal(lesson.contentVersion, '123456-v3');
+  assert.equal(lesson.provenance.presentationVersion, 3);
+  assert.equal(lesson.pages[0].kicker, 'Overview');
   assert.equal(lesson.source.revisionUrl, 'https://en.wikipedia.org/w/index.php?title=Confirmation%20bias&oldid=123456');
   assert.equal(lesson.provenance.qualityClass, 'Featured article');
-  assert.equal(lesson.pages.at(-1).recall.revealText, lesson.pages[0].lead);
   assert.ok(!lesson.pages.some((page) => page.title === 'References'));
   assert.ok(lesson.source.changes.includes('Not independently reviewed'));
 
@@ -60,6 +62,47 @@ test('builds an extractive lesson with concise one-idea cards and provenance', (
     assert.ok(card.text.every((sentence) => sentence.length <= 190));
     assert.ok(card.lead.length + card.text.join(' ').length <= 520);
   }
+  assert.equal(ideaCards[1].kicker, `Idea 2 of ${ideaCards.length}`);
+
+  const recall = lesson.pages.at(-1).recall;
+  assert.equal(lesson.pages.at(-1).title, 'Fill in the gaps');
+  assert.equal(recall.revealText, lesson.pages[0].lead);
+  assert.ok(recall.items.length >= 1 && recall.items.length <= 2);
+  for (const item of recall.items) {
+    assert.ok(item.prompt.includes('_____'));
+    assert.ok(item.prompt.includes(item.answer) === false);
+  }
+  assert.equal(recall.items[0].answer, 'Confirmation bias');
+});
+
+test('splits sentences without breaking common abbreviations', () => {
+  assert.deepEqual(
+    splitSourceSentences(['In 1965, the M2 Browning was used by the U.S. Army. It was adopted by the U.S. Marine Corps.']),
+    ['In 1965, the M2 Browning was used by the U.S. Army.', 'It was adopted by the U.S. Marine Corps.'],
+  );
+  assert.deepEqual(
+    splitSourceSentences(['Dr. Smith met J. K. Rowling in the U.K. She went home.']),
+    ['Dr. Smith met J. K. Rowling in the U.K.', 'She went home.'],
+  );
+  assert.deepEqual(
+    splitSourceSentences(['The missile weighs about 10 kg. It is 1.2 m long.']),
+    ['The missile weighs about 10 kg.', 'It is 1.2 m long.'],
+  );
+});
+
+test('builds deterministic source cloze items', () => {
+  assert.deepEqual(
+    buildClozeItem('In 1965, the test ended.', { lessonTitle: '' }),
+    { prompt: 'In _____, the test ended.', answer: '1965' },
+  );
+  assert.deepEqual(
+    buildClozeItem('Confirmation bias is the tendency to favor existing beliefs.', { lessonTitle: 'Confirmation bias' }),
+    { prompt: '_____ is the tendency to favor existing beliefs.', answer: 'Confirmation bias' },
+  );
+  assert.deepEqual(
+    buildClozeItem('The missile weighs about 10 kg.'),
+    { prompt: 'The missile weighs about _____.', answer: '10 kg' },
+  );
 });
 
 test('pagination preserves all wording when chunks are rejoined', () => {

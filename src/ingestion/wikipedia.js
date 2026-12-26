@@ -6,9 +6,13 @@ import { FileIngestionStateStore } from '../state/file-store.js';
 import { fetchJson } from './http.js';
 
 const API_URL = 'https://en.wikipedia.org/w/api.php';
-export const PRESENTATION_VERSION = 2;
+export const PRESENTATION_VERSION = 3;
 export const DEFAULT_WIKIPEDIA_DISCOVERY = [
-  { category: 'Category:Featured articles', topic: 'General knowledge', sort: 'timestamp', direction: 'desc' },
+  { category: 'Category:FA-Class physics articles', namespace: 1, topic: 'Physics' },
+  { category: 'Category:FA-Class Biology articles', namespace: 1, topic: 'Biology' },
+  { category: 'Category:FA-Class psychology articles', namespace: 1, topic: 'Psychology' },
+  { category: 'Category:FA-Class Astronomy articles', namespace: 1, topic: 'Astronomy' },
+  { category: 'Category:FA-Class Economics articles', namespace: 1, topic: 'Economics' },
 ];
 const QUALITY_CATEGORIES = new Map([
   ['Category:Featured articles', { label: 'Featured article', score: 0.98 }],
@@ -36,7 +40,34 @@ const CARD_MAX_LEAD = 320;
 const CARD_MAX_SUPPORT = 190;
 const CARD_MAX_TOTAL = 520;
 const MAX_IDEA_CARDS = 4;
-const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
+const MAX_RECALL_ITEMS = 2;
+const SENTENCE_STARTERS = new Set([
+  'The', 'A', 'An', 'In', 'On', 'At', 'By', 'For', 'From', 'After', 'Before', 'During',
+  'When', 'While', 'Although', 'However', 'But', 'And', 'As', 'If', 'It', 'Its', 'He',
+  'She', 'They', 'Their', 'His', 'Her', 'This', 'That', 'These', 'Those', 'There', 'Then',
+]);
+const ABBREVIATIONS = new Set([
+  'mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'st', 'mt', 'ft', 'rev', 'hon', 'gen', 'col',
+  'lt', 'sgt', 'capt', 'cmdr', 'adm', 'gov', 'sen', 'rep', 'pres', 'supt', 'viz', 'cf', 'al',
+  'fig', 'figs', 'eq', 'eqs', 'no', 'nos', 'vol', 'vols', 'pp', 'p', 'ch', 'chap', 'sec', 'ed',
+  'eds', 'trans', 'ca', 'approx', 'inc', 'ltd', 'co', 'corp', 'dept', 'univ', 'assn', 'bros',
+  'vs', 'v', 'etc', 'e.g', 'i.e',
+]);
+const MONTH_ABBREVIATIONS = new Set([
+  'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec',
+]);
+const PHRASE_CONNECTORS = new Set(['of', 'the', 'and', 'de', 'del', 'la', 'le', 'van', 'von', 'der', 'for', 'in', 'on', 'at', 'to', 'da', 'di']);
+const CLOZE_STOPWORDS = new Set([
+  'about', 'above', 'after', 'again', 'against', 'almost', 'along', 'already', 'also', 'although',
+  'among', 'another', 'around', 'because', 'became', 'become', 'becomes', 'before', 'being', 'below',
+  'between', 'both', 'cannot', 'could', 'during', 'each', 'either', 'every', 'first', 'from', 'further',
+  'have', 'having', 'here', 'into', 'itself', 'just', 'least', 'less', 'little', 'many', 'might',
+  'more', 'most', 'much', 'must', 'never', 'often', 'only', 'other', 'others', 'over', 'perhaps',
+  'rather', 'really', 'same', 'should', 'since', 'some', 'still', 'such', 'than', 'that', 'their',
+  'theirs', 'them', 'then', 'there', 'these', 'they', 'this', 'those', 'though', 'through', 'under',
+  'until', 'upon', 'very', 'were', 'what', 'when', 'where', 'whether', 'which', 'while', 'with',
+  'within', 'without', 'would', 'your',
+]);
 
 export async function ingestWikipedia({
   manifestPath = 'content/initial-sources.json',
@@ -80,17 +111,26 @@ export async function ingestWikipedia({
   for (const seed of seeds) addCandidate(seed.title, seed.topic || 'General knowledge');
 
   const discovery = source.discovery?.length ? source.discovery : DEFAULT_WIKIPEDIA_DISCOVERY;
+  const categoriesPerRun = Math.min(discovery.length, Math.max(1, source.discoveryPerRun || 5));
+  const rotationKey = `${STATE_PREFIX}:discovery-rotation`;
+  const rotationOffset = Math.abs(Number(await stateStore.get(rotationKey, 0))) || 0;
+  const start = rotationOffset % discovery.length;
+  const orderedDiscovery = [...discovery.slice(start), ...discovery.slice(0, start)];
+  const perCategoryLimit = Math.max(1, Math.ceil(maxCandidates / categoriesPerRun));
   const skipped = [];
-  for (const category of discovery) {
-    if (candidates.length >= maxCandidates) break;
+  let attemptedCategories = 0;
+  for (const category of orderedDiscovery) {
+    if (candidates.length >= maxCandidates || attemptedCategories >= categoriesPerRun) break;
+    attemptedCategories += 1;
     try {
       const found = await discoverWikipediaCandidates({
         category: category.category,
+        namespace: category.namespace || 0,
         topic: category.topic || 'General knowledge',
         sort: category.sort || 'timestamp',
         direction: category.direction || 'desc',
         stateStore,
-        limit: maxCandidates,
+        limit: Math.min(perCategoryLimit, maxCandidates - candidates.length),
         fetchOptions: { cacheDir, ...fetchOptions },
       });
       for (const candidate of found) addCandidate(candidate.title, candidate.topic);
@@ -98,6 +138,7 @@ export async function ingestWikipedia({
       skipped.push({ title: `discovery:${category.category}`, reason: error.message });
     }
   }
+  await stateStore.set(rotationKey, (start + categoriesPerRun) % discovery.length);
 
   const published = [];
   const retrievedAt = new Date().toISOString();
@@ -139,8 +180,8 @@ export async function ingestWikipedia({
   return { published, skipped, index, mergedCount: merged.length };
 }
 
-export async function discoverWikipediaCandidates({ category, topic = 'General knowledge', sort = 'timestamp', direction = 'desc', stateStore, limit = 20, fetchOptions = {} } = {}) {
-  const cursorKey = `${STATE_PREFIX}:cursor:${slugify(category)}:${sort}:${direction}`;
+export async function discoverWikipediaCandidates({ category, namespace = 0, topic = 'General knowledge', sort = 'timestamp', direction = 'desc', stateStore, limit = 20, fetchOptions = {} } = {}) {
+  const cursorKey = `${STATE_PREFIX}:cursor:${slugify(category)}:${namespace}:${sort}:${direction}`;
   const cursor = await stateStore.get(cursorKey, {});
   if (cursor.done) return [];
 
@@ -152,7 +193,7 @@ export async function discoverWikipediaCandidates({ category, topic = 'General k
     list: 'categorymembers',
     cmtitle: category,
     cmtype: 'page',
-    cmnamespace: '0',
+    cmnamespace: String(namespace),
     cmlimit: String(Math.min(Math.max(1, limit), 50)),
     cmprop: 'ids|title',
     cmsort: sort,
@@ -166,7 +207,12 @@ export async function discoverWikipediaCandidates({ category, topic = 'General k
 
   return (data.query?.categorymembers || [])
     .filter((member) => member.title)
-    .map((member) => ({ title: member.title, topic }));
+    .map((member) => ({ title: stripTalkNamespace(member.title, namespace), topic }));
+}
+
+function stripTalkNamespace(title, namespace) {
+  if (Number(namespace) === 1) return title.replace(/^Talk:/i, '');
+  return title;
 }
 
 function slugify(value) {
@@ -224,20 +270,25 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
     if (pages.length >= MAX_IDEA_CARDS) break;
   }
   if (!pages.length) throw new Error(`Could not paginate ${page.title}`);
+  pages.forEach((card, index) => {
+    card.kicker = index === 0 ? 'Overview' : `Idea ${index + 1} of ${pages.length}`;
+  });
 
   const recallText = pages[0].lead || firstSubstantiveParagraph(selected);
+  const recallItems = buildRecallItems(pages, { lessonTitle: page.title });
   pages.push({
     kicker: 'Recall',
-    title: 'Explain it in your own words',
+    title: 'Fill in the gaps',
     recall: {
-      prompt: 'Without looking back, explain the main ideas from this lesson in your own words.',
-      answerLabel: 'Compare with the first source sentence',
+      prompt: 'Without looking back, recall the missing terms from these source sentences.',
+      answerLabel: 'Reveal answers',
+      items: recallItems,
       revealText: recallText,
     },
   });
 
   const revisionUrl = `https://en.wikipedia.org/w/index.php?title=${encodeURIComponent(page.title)}&oldid=${revision.revid}`;
-  const changes = 'Automatically reduced to short source-sentence cards with section headings; wording is unchanged and sentences may be excerpted from longer sections. Recall uses an unchanged source sentence. Not independently reviewed.';
+  const changes = 'Automatically reduced to short source-sentence cards with section headings; wording is unchanged and sentences may be excerpted from longer sections. Recall removes key terms from unchanged source sentences. Not independently reviewed.';
 
   return {
     schemaVersion: 1,
@@ -274,7 +325,7 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
         'Retrieved plaintext with wiki section headings from the MediaWiki API',
         'Selected up to four short ideas from the introduction and early substantive sections',
         'Kept one lead sentence and at most one short supporting sentence per card without changing wording',
-        'Added a deterministic self-recall prompt using an unchanged source sentence',
+        'Blanked key terms in up to two unchanged source sentences for deterministic self-recall',
       ],
     },
     pages,
@@ -284,7 +335,57 @@ export function buildWikipediaLesson(page, seed, quality, retrievedAt = new Date
 export function splitSourceSentences(paragraphs) {
   const text = paragraphs.join(' ').replace(/\s+/g, ' ').trim();
   if (!text) return [];
-  return [...sentenceSegmenter.segment(text)].map((part) => part.segment.trim()).filter(Boolean);
+
+  const sentences = [];
+  let start = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (character !== '.' && character !== '!' && character !== '?') continue;
+    let end = index + 1;
+    while (end < text.length && /["'”’)\]]/.test(text[end])) end += 1;
+    if (end >= text.length || !/\s/.test(text[end])) continue;
+    if (character === '.') {
+      if (text[index + 1] === '.') continue;
+      if (text[index - 1] !== '.' && isAbbreviationAt(text, index)) continue;
+    }
+    let next = end;
+    while (next < text.length && /\s/.test(text[next])) next += 1;
+    if (next < text.length && /[a-z]/.test(text[next])) continue;
+    const sentence = text.slice(start, end).trim();
+    if (sentence) sentences.push(sentence);
+    start = end;
+  }
+  const rest = text.slice(start).trim();
+  if (rest) sentences.push(rest);
+  return sentences;
+}
+
+function isAbbreviationAt(text, periodIndex) {
+  let tokenStart = periodIndex;
+  while (tokenStart > 0 && /[A-Za-z.'’]/.test(text[tokenStart - 1])) tokenStart -= 1;
+  const token = text.slice(tokenStart, periodIndex + 1);
+  if (!/[A-Za-z]/.test(token)) return false;
+
+  const raw = token.slice(0, -1).replace(/[’']/g, "'").toLowerCase();
+  const nextWord = nextWordAfter(text, periodIndex + 1);
+
+  if (/^[a-z]$/.test(raw)) return true;
+  if (MONTH_ABBREVIATIONS.has(raw)) return /^\d/.test(nextWord);
+  if (raw.includes('.')) {
+    if (['e.g', 'i.e', 'vs', 'cf', 'viz', 'approx', 'ca'].includes(raw)) return true;
+    return !SENTENCE_STARTERS.has(nextWord);
+  }
+  if (['etc', 'inc', 'ltd', 'co', 'corp', 'jr', 'sr'].includes(raw)) {
+    return !SENTENCE_STARTERS.has(nextWord);
+  }
+  return ABBREVIATIONS.has(raw);
+}
+
+function nextWordAfter(text, index) {
+  let cursor = index;
+  while (cursor < text.length && /[\s"'”’)\]]/.test(text[cursor])) cursor += 1;
+  const match = /^[A-Za-z0-9]+/.exec(text.slice(cursor));
+  return match ? match[0] : '';
 }
 
 export function buildConciseCard(section, pageTitle, index) {
@@ -314,13 +415,134 @@ export function buildConciseCard(section, pageTitle, index) {
   }
 
   return {
-    kicker: index === 0 ? 'Start here' : `Key idea ${index + 1}`,
     title: index === 0 ? pageTitle : section.title,
     lead,
     text: support ? [support] : [],
     sourceSection: section.title,
     excerpted: excerpted || sentences.length > (support ? 2 : 1),
   };
+}
+
+export function buildRecallItems(ideaCards, { limit = MAX_RECALL_ITEMS, lessonTitle = '' } = {}) {
+  const items = [];
+  const seenAnswers = new Set();
+  for (const card of ideaCards) {
+    if (!card?.lead || items.length >= limit) continue;
+    const item = buildClozeItem(card.lead, { lessonTitle: items.length === 0 ? lessonTitle : '' });
+    if (!item) continue;
+    const key = item.answer.toLowerCase();
+    if (seenAnswers.has(key)) continue;
+    seenAnswers.add(key);
+    items.push(item);
+  }
+  return items;
+}
+
+export function buildClozeItem(sentence, { lessonTitle = '' } = {}) {
+  if (typeof sentence !== 'string' || sentence.trim().length < 24) return null;
+  const text = sentence.trim();
+
+  const titleMatch = candidateLessonTitle(text, lessonTitle);
+  if (titleMatch) return makeCloze(text, titleMatch.start, titleMatch.end);
+
+  const year = /\b(?:1\d{3}|20\d{2})\b/.exec(text);
+  if (year && year[0].length <= 6) return makeCloze(text, year.index, year.index + year[0].length);
+
+  const measurement = /\b\d+(?:\.\d+)?\s?(?:%|km|kg|mg|ml|cm|mm|m|mi|ft|in|years?|days?|hours?|seconds?)\b/.exec(text);
+  if (measurement && measurement[0].length <= 18) {
+    return makeCloze(text, measurement.index, measurement.index + measurement[0].length);
+  }
+
+  const phrase = longestCapitalizedPhrase(text);
+  if (phrase) return makeCloze(text, phrase.start, phrase.end);
+
+  const word = longestContentWord(text);
+  if (word) return makeCloze(text, word.start, word.end);
+  return null;
+}
+
+function candidateLessonTitle(sentence, lessonTitle) {
+  if (!lessonTitle || lessonTitle.length < 3 || lessonTitle.length > 48) return null;
+  const escaped = lessonTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu');
+  const match = pattern.exec(sentence);
+  if (!match) return null;
+  if (sentence.trim().length <= match[0].length + 8) return null;
+  return { start: match.index, end: match.index + match[0].length };
+}
+
+function makeCloze(sentence, start, end) {
+  const answer = sentence.slice(start, end).trim();
+  if (!answer || answer.length < 2) return null;
+  const prompt = `${sentence.slice(0, start)}_____${sentence.slice(end)}`.replace(/\s+/g, ' ').trim();
+  return { prompt, answer };
+}
+
+function longestCapitalizedPhrase(sentence) {
+  const tokens = [];
+  const tokenPattern = /[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu;
+  for (const match of sentence.matchAll(tokenPattern)) {
+    tokens.push({ text: match[0], start: match.index, end: match.index + match[0].length });
+  }
+  let best = null;
+  for (let index = 1; index < tokens.length; index += 1) {
+    if (!isProperToken(tokens[index].text)) continue;
+    const parts = [tokens[index]];
+    let cursor = index;
+    while (cursor + 1 < tokens.length) {
+      const gap = sentence.slice(tokens[cursor].end, tokens[cursor + 1].start);
+      if (!/^\s+$/.test(gap)) break;
+      const next = tokens[cursor + 1];
+      if (isProperToken(next.text)) {
+        parts.push(next);
+        cursor += 1;
+        continue;
+      }
+      const after = tokens[cursor + 2];
+      if (PHRASE_CONNECTORS.has(next.text.toLowerCase()) && after && isProperToken(after.text)) {
+        parts.push(next, after);
+        cursor += 2;
+        continue;
+      }
+      break;
+    }
+    while (parts.length && !isProperToken(parts[parts.length - 1].text)) parts.pop();
+    if (!parts.length) continue;
+    const phrase = sentence.slice(parts[0].start, parts[parts.length - 1].end).trim();
+    const words = parts.filter((part) => !PHRASE_CONNECTORS.has(part.text.toLowerCase())).length;
+    if (phrase.length < 3 || phrase.length > 48 || words > 5) {
+      index = cursor;
+      continue;
+    }
+    if (!best || words > best.words || (words === best.words && phrase.length > best.phrase.length)) {
+      best = { start: parts[0].start, end: parts[parts.length - 1].end, phrase, words };
+    }
+    index = cursor;
+  }
+  if (best && best.words === 1 && best.phrase.length < 4) return null;
+  return best;
+}
+
+function isProperToken(token) {
+  if (!/^[A-Z][A-Za-z0-9'’.-]*$/.test(token)) return false;
+  if (SENTENCE_STARTERS.has(token)) return false;
+  return true;
+}
+
+function longestContentWord(sentence) {
+  let best = null;
+  const tokenPattern = /[\p{L}][\p{L}'’-]*/gu;
+  let index = 0;
+  for (const match of sentence.matchAll(tokenPattern)) {
+    const word = match[0];
+    if (index > 0 && word.length >= 5 && !CLOZE_STOPWORDS.has(word.toLowerCase())) {
+      if (!best || word.length > best.text.length) {
+        best = { text: word, start: match.index, end: match.index + word.length };
+      }
+    }
+    index += 1;
+  }
+  return best;
 }
 
 export function parseWikipediaSections(extract) {

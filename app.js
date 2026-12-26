@@ -7,6 +7,7 @@ const SAVED_KEY = 'openlearn.saved.v1';
 const LOW_WATER_UNSEEN = 8;
 const REFILL_COOLDOWN_MS = 5 * 60 * 1000;
 const CATALOG_REFRESH_THROTTLE_MS = 15 * 1000;
+const CATALOG_REFRESH_DELAYS_MS = [8000, 15000, 20000, 30000, 30000, 30000, 45000, 45000, 60000];
 const feed = document.querySelector('#feed');
 const template = document.querySelector('#lesson-template');
 const toast = document.querySelector('#toast');
@@ -244,26 +245,56 @@ function renderPage(page, lesson, index) {
   section.className = 'page';
   section.setAttribute('aria-label', `Page ${index + 1} of ${lesson.pages.length}`);
 
+  const ideaCount = ideaCountFor(lesson);
+  const isIdeaCard = Boolean(page.lead) && !page.recall && !page.quiz;
+  if (isIdeaCard) {
+    const motif = document.createElement('div');
+    motif.className = 'page-motif';
+    motif.setAttribute('aria-hidden', 'true');
+    motif.innerHTML = topicMotif(lesson.topics?.[0]);
+    section.append(motif);
+  }
+
+  const body = document.createElement('div');
+  body.className = 'page-body';
+
   const kicker = document.createElement('p');
   kicker.className = 'page-kicker';
-  kicker.textContent = page.kicker;
-  section.append(kicker);
+  kicker.textContent = displayKicker(page, index, lesson, ideaCount);
+  body.append(kicker);
 
   if (page.title) {
     const title = document.createElement('h3');
+    if (page.title.length > 30) title.className = 'long-title';
     title.textContent = page.title;
-    section.append(title);
+    body.append(title);
   }
   if (page.lead) {
     const lead = document.createElement('p');
     lead.className = 'page-lead';
     lead.textContent = page.lead;
-    section.append(lead);
+    body.append(lead);
   }
-  for (const paragraph of page.text || []) {
-    const text = document.createElement('p');
-    text.textContent = paragraph;
-    section.append(text);
+  const paragraphs = page.text || [];
+  if (page.lead && paragraphs.length) {
+    const detail = document.createElement('div');
+    detail.className = 'page-detail';
+    const label = document.createElement('p');
+    label.className = 'page-detail-label';
+    label.textContent = 'Supporting detail';
+    detail.append(label);
+    for (const paragraph of paragraphs) {
+      const text = document.createElement('p');
+      text.textContent = paragraph;
+      detail.append(text);
+    }
+    body.append(detail);
+  } else {
+    for (const paragraph of paragraphs) {
+      const text = document.createElement('p');
+      text.textContent = paragraph;
+      body.append(text);
+    }
   }
   if (page.bullets) {
     const list = document.createElement('ul');
@@ -272,23 +303,65 @@ function renderPage(page, lesson, index) {
       li.textContent = item;
       list.append(li);
     }
-    section.append(list);
+    body.append(list);
   }
-  if (page.visual) section.append(renderVisual(page.visual));
-  if (page.video) section.append(renderVideo(page.video));
-  if (page.simulation === 'compound') section.append(renderCompoundSimulation());
-  if (page.dataTable) section.append(renderDataTable(page.dataTable));
-  if (page.quiz) section.append(renderQuiz(page.quiz, lesson));
-  if (page.recall) section.append(renderRecall(page.recall, lesson));
+  if (page.visual) body.append(renderVisual(page.visual));
+  if (page.video) body.append(renderVideo(page.video));
+  if (page.simulation === 'compound') body.append(renderCompoundSimulation());
+  if (page.dataTable) body.append(renderDataTable(page.dataTable));
+  if (page.quiz) body.append(renderQuiz(page.quiz, lesson));
+  if (page.recall) body.append(renderRecall(page.recall, lesson));
 
+  section.append(body);
   if (index < lesson.pages.length - 1) {
     const hint = document.createElement('span');
     hint.className = 'page-hint';
-    hint.innerHTML = 'Swipe for the next idea <b aria-hidden="true">→</b>';
+    const nextPage = lesson.pages[index + 1];
+    const label = nextPage?.recall ? 'Swipe to test yourself' : 'Swipe for the next idea';
+    hint.innerHTML = `${label} <b aria-hidden="true">→</b>`;
     section.append(hint);
   }
   return section;
 }
+
+function ideaCountFor(lesson) {
+  const leadCards = lesson.pages.filter((page) => page.lead && !page.recall).length;
+  if (leadCards) return leadCards;
+  return Math.max(1, lesson.pages.filter((page) => !page.recall).length);
+}
+
+function displayKicker(page, index, lesson, ideaCount) {
+  if (page.recall) return page.kicker || 'Recall';
+  if (page.lead) {
+    if (index === 0 || !page.kicker || page.kicker === 'Start here') return 'Overview';
+    if (/^Key idea \d+$/.test(page.kicker)) return `Idea ${index + 1} of ${ideaCount}`;
+  }
+  return page.kicker || '';
+}
+
+function topicMotif(topic) {
+  const value = String(topic || '').toLowerCase();
+  const key = Object.keys(TOPIC_MOTIFS).find((candidate) => value.includes(candidate)) || 'general knowledge';
+  const icon = TOPIC_MOTIFS[key] || TOPIC_MOTIFS['general knowledge'];
+  return `<svg viewBox="0 0 120 120" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>`;
+}
+
+const TOPIC_MOTIFS = {
+  physics: '<circle cx="60" cy="60" r="6" fill="currentColor" stroke="none"/><ellipse cx="60" cy="60" rx="48" ry="18"/><ellipse cx="60" cy="60" rx="48" ry="18" transform="rotate(60 60 60)"/><ellipse cx="60" cy="60" rx="48" ry="18" transform="rotate(120 60 60)"/>',
+  chemistry: '<circle cx="34" cy="40" r="10"/><circle cx="86" cy="44" r="10"/><circle cx="58" cy="84" r="11"/><path d="M43 44l14 32M76 50L66 74M44 40l32 4"/>',
+  biology: '<path d="M60 104C32 88 24 52 58 20c32 34 26 68 2 84Z"/><path d="M60 104V42"/>',
+  astronomy: '<circle cx="60" cy="62" r="24"/><ellipse cx="60" cy="64" rx="50" ry="14" transform="rotate(-22 60 64)"/><circle cx="98" cy="26" r="2.5" fill="currentColor" stroke="none"/><circle cx="20" cy="92" r="2.5" fill="currentColor" stroke="none"/>',
+  psychology: '<path d="M76 102V86c16-10 24-24 24-42C100 22 82 10 60 10S20 22 20 44c0 18 8 32 24 42v16"/><path d="M44 58c6-8 26-8 32 0M48 70c4 4 20 4 24 0"/>',
+  economics: '<path d="M22 96h76M30 96V64M52 96V46M74 96V30M94 96V54"/><path d="M28 42l28-16 20 8 20-18"/>',
+  mathematics: '<text x="60" y="86" text-anchor="middle" font-family="Georgia, serif" font-size="92" fill="currentColor" stroke="none">∑</text>',
+  'computer science': '<path d="M42 38L18 60l24 22M78 38l24 22-24 22M68 26L52 94"/>',
+  history: '<path d="M24 42h72M34 42V92M52 42V92M68 42V92M86 42V92M22 92h76M60 16L24 42h72L60 16Z"/>',
+  medicine: '<path d="M60 100S22 78 22 50c0-16 12-26 25-26 6 0 11 3 13 8 2-5 7-8 13-8 13 0 25 10 25 26 0 28-38 50-38 50Z"/><path d="M28 62h16l8-16 12 32 8-16h20"/>',
+  engineering: '<circle cx="60" cy="60" r="18"/><path d="M60 12v18M60 90v18M12 60h18M90 60h18M26 26l13 13M81 81l13 13M94 26L81 39M39 81L26 94"/>',
+  linguistics: '<path d="M22 28h76v52H58L38 98V80H22Z"/><path d="M40 46h40M40 60h26"/>',
+  'earth science': '<path d="M18 88L46 40l18 28 12-16 26 36Z"/><circle cx="88" cy="28" r="10"/>',
+  'general knowledge': '<path d="M60 16v88M16 60h88M29 29l62 62M91 29L29 91"/><circle cx="60" cy="60" r="10" fill="currentColor" stroke="none"/>',
+};
 
 function renderVisual(type) {
   const visual = document.createElement('div');
@@ -393,26 +466,66 @@ function renderDataTable(data) {
 function renderRecall(recall, lesson) {
   const wrapper = document.createElement('div');
   wrapper.className = 'recall';
-  const prompt = document.createElement('p');
-  prompt.className = 'recall-prompt';
-  prompt.textContent = recall.prompt;
+  const items = Array.isArray(recall.items)
+    ? recall.items.filter((item) => typeof item?.prompt === 'string' && typeof item?.answer === 'string')
+    : [];
+
+  if (recall.prompt) {
+    const prompt = document.createElement('p');
+    prompt.className = 'recall-prompt';
+    prompt.textContent = recall.prompt;
+    wrapper.append(prompt);
+  }
+
+  let excerpt = null;
+  if (items.length) {
+    const list = document.createElement('ol');
+    list.className = 'recall-list';
+    for (const item of items) {
+      const entry = document.createElement('li');
+      entry.className = 'recall-item';
+      const text = document.createElement('p');
+      text.className = 'recall-cloze';
+      appendClozePrompt(text, item.prompt, item.answer, false);
+      entry.append(text);
+      list.append(entry);
+    }
+    wrapper.append(list);
+  } else if (recall.revealText) {
+    excerpt = document.createElement('blockquote');
+    excerpt.className = 'recall-excerpt';
+    excerpt.textContent = recall.revealText;
+    excerpt.hidden = true;
+    wrapper.append(excerpt);
+  }
+
   const revealButton = document.createElement('button');
   revealButton.type = 'button';
-  revealButton.className = 'secondary-button';
-  revealButton.textContent = recall.answerLabel || 'Show source excerpt';
-  const excerpt = document.createElement('blockquote');
-  excerpt.className = 'recall-excerpt';
-  excerpt.textContent = recall.revealText;
-  excerpt.hidden = true;
+  revealButton.className = 'secondary-button recall-reveal';
+  revealButton.textContent = recall.answerLabel || 'Reveal answers';
+
+  const result = document.createElement('div');
+  result.className = 'recall-result';
+  result.hidden = true;
+  const ratingLabel = document.createElement('p');
+  ratingLabel.className = 'recall-rating-label';
+  ratingLabel.textContent = 'How did that go?';
   const ratings = document.createElement('div');
   ratings.className = 'recall-ratings';
-  ratings.hidden = true;
 
   revealButton.addEventListener('click', () => {
-    excerpt.hidden = false;
-    ratings.hidden = false;
+    if (items.length) {
+      wrapper.querySelectorAll('.cloze-blank').forEach((blank) => {
+        blank.textContent = blank.dataset.answer;
+        blank.classList.add('revealed');
+        blank.removeAttribute('aria-label');
+      });
+    }
+    if (excerpt) excerpt.hidden = false;
+    result.hidden = false;
     revealButton.hidden = true;
   });
+
   for (const rating of ['Again', 'Almost', 'Got it']) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -426,8 +539,26 @@ function renderRecall(recall, lesson) {
     });
     ratings.append(button);
   }
-  wrapper.append(prompt, revealButton, excerpt, ratings);
+
+  result.append(ratingLabel, ratings);
+  wrapper.append(revealButton, result);
   return wrapper;
+}
+
+function appendClozePrompt(container, prompt, answer, reveal) {
+  const parts = prompt.split('_____');
+  parts.forEach((part, index) => {
+    if (part) container.append(document.createTextNode(part));
+    if (index < parts.length - 1) {
+      const blank = document.createElement('span');
+      blank.className = 'cloze-blank';
+      blank.dataset.answer = answer;
+      blank.textContent = reveal ? answer : '?';
+      if (reveal) blank.classList.add('revealed');
+      else blank.setAttribute('aria-label', 'Missing term');
+      container.append(blank);
+    }
+  });
 }
 
 function renderQuiz(quiz, lesson) {
@@ -481,8 +612,9 @@ async function initializeCatalog() {
     seenIds: profile.events.map((event) => event.lessonId),
   });
   loadingMore = true;
+  let initialLessons = [];
   try {
-    const { lessons: initialLessons } = await catalogClient.nextBatch();
+    ({ lessons: initialLessons } = await catalogClient.nextBatch());
     if (initialLessons.length) {
       lessonCatalog = initialLessons;
       showToast(`${initialLessons.length} trusted source lessons loaded`);
@@ -491,6 +623,9 @@ async function initializeCatalog() {
     // The bundled demo remains available when no generated catalog exists.
   } finally {
     loadingMore = false;
+  }
+  if (!initialLessons.length) {
+    if (await requestReplenishment()) scheduleCatalogRefresh();
   }
 }
 
@@ -558,8 +693,10 @@ async function requestReplenishment() {
   }
 }
 
-function scheduleCatalogRefresh(attempt = 1) {
+function scheduleCatalogRefresh(attempt = 0) {
   if (replenishPollTimer) return;
+  const delay = CATALOG_REFRESH_DELAYS_MS[attempt];
+  if (delay === undefined) return;
   replenishPollTimer = setTimeout(async () => {
     replenishPollTimer = null;
     const refreshed = await loadCatalogBatch({ refresh: true, announce: false });
@@ -567,8 +704,8 @@ function scheduleCatalogRefresh(attempt = 1) {
       showToast(`${refreshed.length} more lessons loaded`);
       return;
     }
-    if (attempt < 2) scheduleCatalogRefresh(attempt + 1);
-  }, attempt === 1 ? 8000 : 20000);
+    scheduleCatalogRefresh(attempt + 1);
+  }, delay);
 }
 
 function finishActiveView() {
@@ -601,7 +738,7 @@ function openReading(lesson) {
     const section = document.createElement('section');
     const kicker = document.createElement('p');
     kicker.className = 'eyebrow';
-    kicker.textContent = `${index + 1} · ${page.kicker}`;
+    kicker.textContent = `${index + 1} · ${displayKicker(page, index, lesson, ideaCountFor(lesson))}`;
     section.append(kicker);
     if (page.title) {
       const title = document.createElement('h3');
@@ -630,11 +767,26 @@ function openReading(lesson) {
     }
     if (page.dataTable) section.append(renderDataTable(page.dataTable));
     if (page.recall) {
-      const prompt = document.createElement('h3');
-      prompt.textContent = page.recall.prompt;
-      const answer = document.createElement('blockquote');
-      answer.textContent = page.recall.revealText;
-      section.append(prompt, answer);
+      if (page.recall.prompt) {
+        const prompt = document.createElement('p');
+        prompt.className = 'recall-prompt';
+        prompt.textContent = page.recall.prompt;
+        section.append(prompt);
+      }
+      if (Array.isArray(page.recall.items) && page.recall.items.length) {
+        const list = document.createElement('ul');
+        list.className = 'reading-recall-list';
+        for (const item of page.recall.items) {
+          const entry = document.createElement('li');
+          appendClozePrompt(entry, item.prompt, item.answer, true);
+          list.append(entry);
+        }
+        section.append(list);
+      } else if (page.recall.revealText) {
+        const answer = document.createElement('blockquote');
+        answer.textContent = page.recall.revealText;
+        section.append(answer);
+      }
     }
     if (page.quiz) {
       const question = document.createElement('h3');
