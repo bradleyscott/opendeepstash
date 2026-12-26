@@ -340,19 +340,25 @@ function renderLessonImage(image) {
   element.addEventListener('error', () => figure.remove());
 
   const caption = document.createElement('figcaption');
-  caption.append('Image: ');
+  const creditWrap = document.createElement('span');
+  creditWrap.className = 'page-image-credit';
+  creditWrap.append('Image: ');
   const credit = document.createElement('a');
   credit.href = image.pageUrl;
   credit.target = '_blank';
   credit.rel = 'noopener noreferrer';
   credit.textContent = image.credit;
-  caption.append(credit, ' · ');
+  credit.title = image.credit;
+  creditWrap.append(credit);
+  const licenseWrap = document.createElement('span');
+  licenseWrap.className = 'page-image-license';
   const license = document.createElement('a');
   license.href = image.licenseUrl;
   license.target = '_blank';
   license.rel = 'noopener noreferrer';
   license.textContent = image.license;
-  caption.append(license);
+  licenseWrap.append(license);
+  caption.append(creditWrap, licenseWrap);
 
   figure.append(element, caption);
   return figure;

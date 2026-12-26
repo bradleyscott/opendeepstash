@@ -89,7 +89,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .page-body { position: relative; z-index: 1; flex: 1; width: 100%; display: flex; flex-direction: column; align-items: flex-start; justify-content: safe center; gap: 14px; }
 .page-image { width: 100%; max-width: 590px; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .page-image img { display: block; width: auto; max-width: 100%; height: clamp(140px, 20vh, 220px); object-fit: contain; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--lesson-accent) 16%, var(--line)); background: color-mix(in srgb, var(--lesson-soft) 42%, white); }
-.page-image figcaption { padding: 0 2px; color: var(--muted); font-size: .65rem; line-height: 1.35; text-align: center; }
+.page-image figcaption { padding: 0 2px; color: var(--muted); font-size: .65rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+.page-image-license::before { content: ' · '; }
 .page-image a { color: inherit; text-decoration: none; }
 .page-image a:hover { text-decoration: underline; }
 .page-kicker, .eyebrow { margin: 0; color: var(--lesson-accent, var(--accent)); text-transform: uppercase; letter-spacing: .13em; font-size: .7rem; font-weight: 780; }
@@ -316,7 +317,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
   }
   .page-body.has-image .page-image { grid-column: 1; grid-row: 1 / span 2; width: 80px; max-width: none; align-items: flex-start; gap: 3px; }
   .page-body.has-image .page-image img { width: 80px; height: 80px; border-radius: 13px; }
-  .page-body.has-image .page-image figcaption { padding: 0; font-size: .54rem; line-height: 1.25; text-align: left; }
+  .page-body.has-image .page-image figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 0; font-size: .54rem; line-height: 1.25; text-align: left; }
+  .page-body.has-image .page-image-credit { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .page-body.has-image .page-image-license { display: block; }
+  .page-body.has-image .page-image-license::before { content: ''; }
   .page-body.has-image .page-kicker { grid-column: 2; grid-row: 1; align-self: end; }
   .page-body.has-image h3 { grid-column: 2; grid-row: 2; align-self: start; font-size: clamp(1.25rem, 3.7vh, 1.55rem); line-height: 1.1; }
   .page-body.has-image h3.long-title { font-size: clamp(1.1rem, 3.2vh, 1.35rem); }
@@ -325,6 +329,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
   .page-body.has-image .page-detail { padding: 8px 11px 9px; }
   .page-body.has-image .page-detail p:not(.page-detail-label) { font-size: .85rem; line-height: 1.42; }
   .page-image-card .page-hint { padding-top: 6px; }
+}
+
+@media (max-height: 690px) and (max-width: 600px) {
+  .page-image-card { padding-top: 10px; padding-bottom: 42px; }
+  .page-body.has-image { grid-template-columns: 68px minmax(0, 1fr); column-gap: 10px; row-gap: 6px; }
+  .page-body.has-image .page-image { width: 68px; }
+  .page-body.has-image .page-image img { width: 68px; height: 68px; border-radius: 12px; }
+  .page-body.has-image .page-lead { font-size: .96rem; line-height: 1.34; }
+  .page-body.has-image .page-detail { padding: 7px 10px; }
+  .page-body.has-image .page-detail p:not(.page-detail-label) { font-size: .82rem; line-height: 1.36; }
 }
 
 @media (max-height: 690px) {
