@@ -1,4 +1,4 @@
-import { head, put } from '@vercel/blob';
+import { get, head, put } from '@vercel/blob';
 import { buildCatalog } from './build.js';
 
 export class VercelBlobCatalogRepository {
@@ -7,12 +7,14 @@ export class VercelBlobCatalogRepository {
     pathPrefix = process.env.CATALOG_BLOB_PREFIX || 'catalog',
     putImpl = put,
     headImpl = head,
+    getImpl = get,
     fetchImpl = fetch,
   } = {}) {
     this.baseUrl = baseUrl ? baseUrl.replace(/\/$/, '') : null;
     this.pathPrefix = pathPrefix.replace(/^\/|\/$/g, '') || 'catalog';
     this.putImpl = putImpl;
     this.headImpl = headImpl;
+    this.getImpl = getImpl;
     this.fetchImpl = fetchImpl;
   }
 
@@ -39,26 +41,21 @@ export class VercelBlobCatalogRepository {
 
   async publish({ lessons, shardSize = 20, generatedAt = new Date().toISOString() }) {
     const baseUrl = await this.resolveBaseUrl();
-    const { index, shards } = buildCatalog({ lessons, shardSize, generatedAt, basePath: baseUrl });
+    const { index, shards } = buildCatalog({ lessons, shardSize, generatedAt, basePath: baseUrl, versioned: true });
 
     for (const shard of shards) {
       const { url: _publicUrl, ...body } = shard;
-      const pathname = `${this.pathPrefix}/shard-${String(shard.index).padStart(5, '0')}.json`;
-      await this.putJson(pathname, body, 60 * 60 * 24 * 365);
+      const filename = shard.url.split('/').pop();
+      await this.putJson(`${this.pathPrefix}/${filename}`, body, 60 * 60 * 24 * 365);
     }
     await this.putJson(`${this.pathPrefix}/index.json`, index, 60);
     return index;
   }
 
   async readIndex() {
-    const baseUrl = await this.resolveBaseUrl();
-    const response = await this.fetchImpl(`${baseUrl}/index.json`, {
-      headers: { Accept: 'application/json' },
-      cache: 'no-store',
-    });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`Catalog index read failed with HTTP ${response.status}`);
-    return response.json();
+    const result = await this.getImpl(`${this.pathPrefix}/index.json`, { access: 'public', useCache: false });
+    if (!result || result.statusCode !== 200) return null;
+    return JSON.parse(await new Response(result.stream).text());
   }
 
   async readLessons() {

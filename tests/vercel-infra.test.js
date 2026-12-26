@@ -40,18 +40,30 @@ function lesson() {
   };
 }
 
-test('publishes immutable shard then index to Vercel Blob', async () => {
+test('publishes content-hashed immutable shards then index to Vercel Blob', async () => {
   const writes = [];
   const repository = new VercelBlobCatalogRepository({
     baseUrl: 'https://blob.example/catalog',
     putImpl: async (pathname, body, options) => writes.push({ pathname, body, options }),
-    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ version: 1 }) }),
+    getImpl: async (pathname, options) => {
+      assert.equal(options.useCache, false);
+      const write = writes.find((item) => item.pathname === pathname);
+      if (!write) return null;
+      const bytes = new TextEncoder().encode(write.body);
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(bytes);
+          controller.close();
+        },
+      });
+      return { statusCode: 200, stream };
+    },
   });
 
   const index = await repository.publish({ lessons: [lesson()], generatedAt: '2026-12-26T00:00:00.000Z' });
-  assert.equal(index.firstShard, 'https://blob.example/catalog/shard-00001.json');
+  assert.match(index.firstShard, /^https:\/\/blob\.example\/catalog\/shard-00001-[a-f0-9]{12}\.json$/);
   assert.equal(writes.length, 2);
-  assert.equal(writes[0].pathname, 'catalog/shard-00001.json');
+  assert.match(writes[0].pathname, /^catalog\/shard-00001-[a-f0-9]{12}\.json$/);
   assert.equal(writes[1].pathname, 'catalog/index.json');
   assert.equal(JSON.parse(writes[1].body).shards[0].url, index.firstShard);
   assert.equal(writes[0].options.access, 'public');
