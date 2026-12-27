@@ -289,8 +289,7 @@ function renderPage(page, lesson, index) {
   const detail = page.lead && paragraphs.length ? renderDetail(paragraphs) : null;
   if (numberHook?.kind === 'stat') body.append(renderStatCallout(numberHook.number));
 
-  if (questionCard) appendQuestionReveal(body, page, detail, section);
-  else if (numberHook?.kind === 'guess') appendGuessContent(body, page, numberHook, detail, section);
+  if (numberHook?.kind === 'guess') appendGuessContent(body, page, numberHook, detail, section);
   else {
     if (page.lead) body.append(renderLead(page.lead));
     if (detail) body.append(detail);
@@ -351,30 +350,6 @@ function renderDetail(paragraphs) {
     detail.append(text);
   }
   return detail;
-}
-
-function appendQuestionReveal(body, page, detail, section) {
-  const cue = document.createElement('p');
-  cue.className = 'question-cue';
-  cue.textContent = 'Think for a second, then reveal the answer.';
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'secondary-button question-reveal';
-  toggle.textContent = 'Reveal answer';
-  toggle.setAttribute('aria-expanded', 'false');
-  const answer = document.createElement('div');
-  answer.className = 'question-answer';
-  answer.hidden = true;
-  answer.append(renderLead(page.lead));
-  if (detail) answer.append(detail);
-  toggle.addEventListener('click', () => {
-    const show = answer.hidden;
-    answer.hidden = !show;
-    toggle.textContent = show ? 'Hide answer' : 'Reveal answer';
-    toggle.setAttribute('aria-expanded', String(show));
-    section.classList.toggle('answer-revealed', show);
-  });
-  body.append(cue, toggle, answer);
 }
 
 function appendGuessContent(body, page, hook, detail, section) {

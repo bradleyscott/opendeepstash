@@ -35,11 +35,12 @@ test('builds a guess hook when another same-type number exists', () => {
       { title: 'B', lead: 'Another source says 65% of estuaries are degraded.' },
     ],
   };
-  const hook = buildNumberHook(lesson.pages[0], lesson, 0);
+  const hook = buildNumberHook(lesson.pages[0], lesson, 1);
   assert.equal(hook.kind, 'guess');
   assert.equal(hook.maskedLead, 'Oceans store ? of all water on Earth.');
   assert.deepEqual([...hook.options].sort(), ['65%', '96%']);
   assert.equal(hook.options[hook.correctIndex], '96%');
+  assert.equal(buildNumberHook(lesson.pages[0], lesson, 0).kind, 'stat');
 });
 
 test('falls back to a big-number stat when no same-type distractor exists', () => {

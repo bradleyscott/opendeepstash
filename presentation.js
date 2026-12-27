@@ -78,7 +78,7 @@ export function buildNumberHook(page, lesson, pageIndex = 0) {
   }
   const uniqueOthers = [...new Map(otherNumbers.map((item) => [`${item.type}:${item.raw}`, item])).values()];
 
-  if (uniqueOthers.length) {
+  if (uniqueOthers.length && pageIndex > 0) {
     const distractor = uniqueOthers[pageIndex % uniqueOthers.length];
     const options = rotate([number.raw, distractor.raw], pageIndex + 1);
     return {
