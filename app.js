@@ -683,7 +683,7 @@ function renderRecall(recall, lesson) {
           entry.append(context);
         }
         const options = document.createElement('div');
-        options.className = 'recall-options';
+        options.className = item.kind === 'heading' ? 'recall-options heading-options' : 'recall-options';
         item.options.forEach((optionText, optionIndex) => {
           const button = document.createElement('button');
           button.type = 'button';
