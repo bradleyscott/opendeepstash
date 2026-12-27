@@ -183,6 +183,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .growth-bar { width: 14%; max-width: 55px; background: var(--lesson-soft); border-top: 3px solid var(--lesson-accent); border-radius: 5px 5px 0 0; }
 
 .video-wrap { position: relative; width: 100%; margin-top: auto; border-radius: 15px; overflow: hidden; background: #10252c; }
+.embed-wrap { width: 100%; max-width: 590px; margin-top: 2px; }
+.embed-wrap iframe { display: block; width: 100%; max-height: 52vh; border: 1px solid var(--line); border-radius: 16px; background: #10252c; }
+.embed-note { margin-top: 5px !important; color: var(--muted) !important; font-size: .62rem !important; line-height: 1.35 !important; }
 .video-wrap video { display: block; width: 100%; max-height: 31vh; aspect-ratio: 16 / 9; object-fit: contain; }
 .video-note { padding: 8px 10px; color: #e9f0ef; font-size: .67rem; }
 

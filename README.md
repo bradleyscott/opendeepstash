@@ -60,7 +60,9 @@ The queue consumer and endpoint service logic are tested with in-memory and fake
 - Concise source cards: up to four key-idea pages per lesson, each with a lead sentence and at most one short supporting sentence; full text remains available through continuous reading and the source link.
 - Wikipedia lead and section images when Wikimedia Commons reports a reusable license and creator, shown with credit, license, and file-page links.
 - Mixed deterministic self-recall checks cut from unchanged source material: fill-in-the-gap plus heading/sentence matching, followed by Again / Almost / Got it ratings.
-- Main-lane source variety beyond Wikipedia: NASA Space Place, USGS Water Science School, and NOAA Ocean Service lessons generated from allowlisted pages with explicit attribution and fail-closed extraction.
+- Main-lane source variety: Wikipedia, NASA Space Place, NASA SVS, USGS Water Science School, NOAA Ocean Service, NIWA, DOC, LINZ place-name stories, GeoNet, Our World in Data grapher data, Project Gutenberg public-domain texts, and configs for MfE / Education Counts where public sites permit automated access.
+- Opt-in lanes: `SOURCE_LANES=main,noncommercial,embed` enables CC BY-NC sources (Te Ara, NZHistory, OpenStax, MIT OCW) plus official embed/metadata sources (PhET, allowlisted YouTube channels via API key, Te Papa collection metadata via API key). Default is `main` only.
+- Optional credentialed sources: Stats NZ (`STATS_NZ_API_KEY`), trusted YouTube (`YOUTUBE_API_KEY`), Te Papa metadata (`TEPAPA_API_KEY`). Missing keys fail closed with a skipped status.
 - Data-table pages for data-oriented sources.
 - Topic diversity penalties and an adjustable exploration setting.
 - “Why this?” explanations, an inspectable learning profile, saved lessons, and full local reset.

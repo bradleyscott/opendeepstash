@@ -308,6 +308,7 @@ function renderPage(page, lesson, index) {
   }
   if (page.visual) body.append(renderVisual(page.visual));
   if (page.video) body.append(renderVideo(page.video));
+  if (page.embed) body.append(renderEmbed(page.embed));
   if (page.simulation === 'compound') body.append(renderCompoundSimulation());
   if (page.dataTable) body.append(renderDataTable(page.dataTable));
   if (page.quiz) body.append(renderQuiz(page.quiz, lesson));
@@ -436,6 +437,24 @@ function renderVideo(video) {
     note.textContent = 'The video could not load. Open the source link below to watch it on NASA Space Place.';
   });
   wrapper.append(element, note);
+  return wrapper;
+}
+
+function renderEmbed(embed) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'embed-wrap';
+  const frame = document.createElement('iframe');
+  frame.src = embed.url;
+  frame.title = embed.title || embed.provider || 'Embedded learning resource';
+  frame.loading = 'lazy';
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.setAttribute('allowfullscreen', '');
+  if (embed.allow) frame.allow = embed.allow;
+  frame.style.aspectRatio = embed.aspectRatio || '16 / 9';
+  const note = document.createElement('p');
+  note.className = 'embed-note';
+  note.textContent = `Official ${embed.provider || 'provider'} embed · loads only while viewed`;
+  wrapper.append(frame, note);
   return wrapper;
 }
 

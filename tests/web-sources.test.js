@@ -104,6 +104,29 @@ test('buildCardsFromBlocks removes duplicate sentences and keeps headings as car
   assert.equal(leads.filter((lead) => lead.includes('This exact source sentence')).length, 1);
 });
 
+test('extracts DOC custom elements and preserves the noncommercial lane', () => {
+  const docSource = {
+    ...testSource,
+    id: 'doc-test',
+    lane: 'noncommercial',
+    sourceLabel: 'DOC test',
+    lessonLicense: 'CC-BY-4.0',
+    extractor: 'doc-nz',
+  };
+  const html = `<html><head><title>Kiwi: New Zealand birds</title>
+    <meta name="Title" content="Kiwi"></head><body><main>
+    <doc-introduction-text>The kiwi is a unique and curious bird that cannot fly and has loose, hair-like feathers and strong legs.</doc-introduction-text>
+    <doc-resizable-product-card title="Brown kiwi"><template #description>Brown kiwi live in the North Island and have several distinct forms that scientists continue to study.</template></doc-resizable-product-card>
+    <doc-resizable-product-card title="Great spotted kiwi"><template #description>This is the largest kiwi species and lives in the South Island among steep and remote habitats.</template></doc-resizable-product-card>
+    </main></body></html>`;
+  const lesson = buildWebLesson(docSource, 'https://example.govt.nz/kiwi', html, '2026-12-27T00:00:00.000Z');
+  assert.equal(lesson.licenseLane, 'noncommercial');
+  assert.equal(lesson.title, 'Kiwi');
+  const titles = lesson.pages.map((page) => page.title);
+  assert.ok(titles.includes('Brown kiwi'));
+  assert.ok(titles.includes('Great spotted kiwi'));
+});
+
 test('isAllowedUrl enforces host, path, and exclusion rules', () => {
   assert.equal(isAllowedUrl(testSource, 'https://example.gov/water'), true);
   assert.equal(isAllowedUrl(testSource, 'https://example.gov/private/water'), false);

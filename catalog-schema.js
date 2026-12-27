@@ -2,6 +2,7 @@ export const CATALOG_VERSION = 1;
 export const LESSON_SCHEMA_VERSION = 1;
 export const LICENSE_LANES = new Set(['main', 'noncommercial', 'embed']);
 export const LESSON_FORMATS = new Set(['cards', 'video', 'animation', 'interactive']);
+export const ALLOWED_EMBED_HOSTS = new Set(['phet.colorado.edu', 'www.youtube-nocookie.com', 'www.youtube.com']);
 
 export function validateLesson(lesson) {
   const errors = [];
@@ -107,7 +108,7 @@ function validatePage(page, index, errors) {
   const hasContent = (
     (Array.isArray(page.text) && page.text.length > 0) ||
     (typeof page.lead === 'string' && page.lead.trim().length > 0) ||
-    page.quiz || page.recall || page.video || page.visual || page.simulation || page.dataTable ||
+    page.quiz || page.recall || page.video || page.visual || page.simulation || page.dataTable || page.embed ||
     (Array.isArray(page.bullets) && page.bullets.length > 0)
   );
   if (!hasContent) errors.push(`pages[${index}] must contain lesson content`);
@@ -120,6 +121,26 @@ function validatePage(page, index, errors) {
     }
   }
   if (page.image) validateImageAsset(page.image, `pages[${index}].image`, errors);
+  if (page.embed) validateEmbed(page.embed, `pages[${index}].embed`, errors);
+}
+
+function validateEmbed(embed, path, errors) {
+  if (!embed || typeof embed !== 'object' || Array.isArray(embed)) {
+    errors.push(`${path} must be an object`);
+    return;
+  }
+  for (const field of ['provider', 'url', 'title']) requireText(embed[field], `${path}.${field}`, errors);
+  if (embed.url) {
+    try {
+      const url = new URL(embed.url);
+      if (url.protocol !== 'https:' || !ALLOWED_EMBED_HOSTS.has(url.hostname)) {
+        errors.push(`${path}.url must be an HTTPS official embed from an allowlisted provider`);
+      }
+    } catch {
+      errors.push(`${path}.url must be a valid HTTPS URL`);
+    }
+  }
+  if (embed.externalUrl && !/^https:\/\//.test(embed.externalUrl)) errors.push(`${path}.externalUrl must use HTTPS`);
 }
 
 function validateImageAsset(image, path, errors) {

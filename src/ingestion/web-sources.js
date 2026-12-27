@@ -4,7 +4,7 @@ import { buildConciseCard, MAX_IDEA_CARDS } from './cards.js';
 import { extractHtmlTitle, extractLinks, extractReadableContent, sliceHtml } from './html.js';
 import { fetchText } from './http.js';
 import { buildRecallItems } from './prompts.js';
-import { splitSourceSentences } from './text.js';
+import { splitSourceSentences, stripHtml } from './text.js';
 
 export const WEB_PRESENTATION_VERSION = 1;
 const ACCENTS = ['coral', 'blue', 'green', 'violet', 'gold', 'sand'];
@@ -133,6 +133,207 @@ export const WEB_SOURCES = [
       ignorePatterns: [/appears that your browser/i, /^Video:/i],
     },
   },
+  {
+    id: 'nasa-svs',
+    name: 'NASA Scientific Visualization Studio',
+    sourceLabel: 'NASA Scientific Visualization Studio',
+    topic: 'Earth science',
+    license: 'Public domain (NASA)',
+    licenseUrl: 'https://www.nasa.gov/nasa-brand-center/images-and-media/',
+    termsUrl: 'https://science.nasa.gov/svs/svs-faq/',
+    lessonLicense: 'PD-USGov',
+    quality: 0.94,
+    maxPerRun: 1,
+    changes: 'Automatically reduced from the NASA SVS visualization page text to short source-sentence cards with deterministic self-checks; wording is unchanged and sentences may be excerpted. No video, audio, or music is included. Not an official NASA publication; NASA does not endorse this adaptation. Not independently reviewed.',
+    seeds: ['https://science.nasa.gov/svs/earths-energy-budget-animations-global-view-and-budget-breakout/'],
+    discoveryIndexes: ['https://science.nasa.gov/svs/earths-energy-budget-animations-global-view-and-budget-breakout/'],
+    discovery: {
+      allowedHosts: ['science.nasa.gov'],
+      allowedPaths: [/^\/svs\/[a-z0-9-]+\/?$/],
+      excludedPaths: [],
+    },
+    extract: {
+      start: /<main\b/i,
+      end: /<\/main>/i,
+      skipClassPatterns: [/caption/i, /\bcard\b/i],
+      ignorePatterns: [
+        /^You may also like/i,
+        /^Stay up-to-date/i,
+        /^EIC:/i,
+        /^Quick Summary:/i,
+        /^This page was originally published/i,
+        /^For More Information$/i,
+        /^Contents$/i,
+        /^Credits$/i,
+        /^Missions$/i,
+        /^Datasets$/i,
+        /^Discover More Topics/i,
+        /^Visualizations by:/i,
+        /^Scientific Visualization Studio$/i,
+        /^Adapted from/i,
+        /^The Earth Science Technology Office/i,
+        /^NASA’s Roman Space Telescope/i,
+        /^Type:/i,
+      ],
+    },
+  },
+  {
+    id: 'doc-nz',
+    name: 'Department of Conservation Te Papa Atawhai',
+    sourceLabel: 'Department of Conservation Te Papa Atawhai',
+    topic: 'New Zealand conservation',
+    license: 'CC BY 4.0 (DOC text unless otherwise indicated)',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    termsUrl: 'https://www.doc.govt.nz/footer-links/copyright',
+    lessonLicense: 'CC-BY-4.0',
+    quality: 0.94,
+    maxPerRun: 1,
+    changes: 'Automatically reduced to short source-sentence cards with deterministic self-checks; wording is unchanged and sentences may be excerpted. Text only; DOC images and third-party material are excluded. Credit Department of Conservation Te Papa Atawhai; DOC does not endorse this adaptation. Not independently reviewed.',
+    seeds: ['https://www.doc.govt.nz/nature/native-animals/birds/birds-a-z/kiwi/'],
+    discoveryIndexes: ['https://www.doc.govt.nz/nature/native-animals/birds/birds-a-z/kiwi/'],
+    discovery: {
+      allowedHosts: ['www.doc.govt.nz'],
+      allowedPaths: [/^\/nature\/native-animals\/birds\/birds-a-z\/[a-z0-9-]+\/?$/],
+      excludedPaths: [/\/facts\/?$/, /\/images\/?$/],
+    },
+    extractor: 'doc-nz',
+    extract: {
+      start: /<main\b/i,
+      end: /<\/main>/i,
+      skipClassPatterns: [],
+      ignorePatterns: [],
+    },
+  },
+  {
+    id: 'niwa',
+    name: 'NIWA / Earth Sciences New Zealand',
+    sourceLabel: 'NIWA / Earth Sciences New Zealand',
+    topic: 'Earth sciences',
+    license: 'CC BY 4.0 (NIWA site text unless otherwise indicated)',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    termsUrl: 'https://niwa.co.nz/about-niwa/terms',
+    lessonLicense: 'CC-BY-4.0',
+    quality: 0.94,
+    maxPerRun: 1,
+    changes: 'Automatically reduced to short source-sentence cards with deterministic self-checks; wording is unchanged and sentences may be excerpted. Text only; photo galleries, charts, posters, logos, and separately indicated material are excluded. Credit NIWA / Earth Sciences New Zealand; NIWA does not endorse this adaptation. Not independently reviewed.',
+    seeds: ['https://niwa.co.nz/atmosphere/carbon-dioxide'],
+    discoveryIndexes: ['https://niwa.co.nz/atmosphere/carbon-dioxide'],
+    discovery: {
+      allowedHosts: ['niwa.co.nz'],
+      allowedPaths: [/^\/atmosphere\/[a-z0-9-]+$/],
+      excludedPaths: [/gallery/, /photo/i, /chart/i, /poster/i],
+    },
+    extract: {
+      start: /<main\b/i,
+      end: /<\/main>/i,
+      skipClassPatterns: [/caption/i, /\bcard\b/i],
+      ignorePatterns: [/^In this section/i, /^Find out more/i],
+    },
+  },
+  {
+    id: 'linz',
+    name: 'Toitū Te Whenua Land Information New Zealand',
+    sourceLabel: 'Toitū Te Whenua Land Information New Zealand',
+    topic: 'New Zealand place names',
+    license: 'CC BY 4.0 (LINZ website content unless otherwise specified)',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    termsUrl: 'https://www.linz.govt.nz/copyright',
+    lessonLicense: 'CC-BY-4.0',
+    quality: 0.94,
+    maxPerRun: 1,
+    changes: 'This work is based on/includes Toitū Te Whenua Land Information New Zealand data which are licensed by Toitū Te Whenua Land Information New Zealand for re-use under the Creative Commons Attribution 4.0 International licence. Automatically reduced to short source-sentence cards; wording is unchanged and sentences may be excerpted. Text only; images, maps, logos, and emblems are excluded. Not independently reviewed.',
+    seeds: ['https://www.linz.govt.nz/our-work/new-zealand-geographic-board/place-name-stories/whanganui-and-h'],
+    discoveryIndexes: ['https://www.linz.govt.nz/our-work/new-zealand-geographic-board/place-name-stories'],
+    discovery: {
+      allowedHosts: ['www.linz.govt.nz'],
+      allowedPaths: [/^\/our-work\/new-zealand-geographic-board\/place-name-stories\/[a-z0-9-]+$/],
+      excludedPaths: [/\/recent-place-name-decisions$/, /\/approving-unofficial-place-names$/],
+    },
+    extract: {
+      start: /<main\b/i,
+      end: /<\/main>/i,
+      skipClassPatterns: [/caption/i, /\bcard\b/i],
+      ignorePatterns: [/^In this section/i, /^Contact /i],
+    },
+  },
+  {
+    id: 'geonet',
+    name: 'GeoNet',
+    sourceLabel: 'GeoNet',
+    topic: 'New Zealand geohazards',
+    license: 'CC BY 3.0 New Zealand',
+    licenseUrl: 'https://creativecommons.org/licenses/by/3.0/nz/',
+    termsUrl: 'https://www.geonet.org.nz/policy',
+    lessonLicense: 'CC-BY-3.0-NZ',
+    quality: 0.94,
+    maxPerRun: 1,
+    changes: 'Automatically reduced to short source-sentence cards with deterministic self-checks; wording is unchanged and sentences may be excerpted. Text only; no live feeds, images, maps, or safety advice. Credit GeoNet and its partners; GeoNet does not endorse this adaptation. Not independently reviewed.',
+    seeds: ['https://www.geonet.org.nz/about'],
+    discoveryIndexes: [],
+    discovery: {
+      allowedHosts: ['www.geonet.org.nz'],
+      allowedPaths: [/^\/about\/?$/],
+      excludedPaths: [],
+    },
+    extract: {
+      start: /<body\b/i,
+      end: /<\/body>/i,
+      skipClassPatterns: [/caption/i, /\bcard\b/i],
+      ignorePatterns: [/^You may also like/i, /^Share this/i],
+    },
+  },
+  {
+    id: 'mfe-environmental-reporting',
+    name: 'Ministry for the Environment — environmental reporting',
+    sourceLabel: 'Ministry for the Environment & Stats NZ',
+    topic: 'New Zealand oceans and climate',
+    license: 'CC BY 4.0 unless otherwise stated',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    termsUrl: 'https://environment.govt.nz/about-this-site/copyright',
+    lessonLicense: 'CC-BY-4.0',
+    quality: 0.94,
+    maxPerRun: 1,
+    changes: 'Automatically reduced to short source-sentence cards with deterministic self-checks; wording is unchanged and sentences may be excerpted. Text only; photographs, logos, and third-party material are excluded. Credit the Ministry for the Environment (now MCERT) and Stats NZ, and named data providers as required by the report. Not independently reviewed.',
+    seeds: ['https://environment.govt.nz/publications/our-marine-environment-2025/'],
+    discoveryIndexes: [],
+    discovery: {
+      allowedHosts: ['environment.govt.nz'],
+      allowedPaths: [/^\/publications\/our-marine-environment-2025\/?$/],
+      excludedPaths: [],
+    },
+    extract: {
+      start: /<main\b/i,
+      end: /<\/main>/i,
+      skipClassPatterns: [/caption/i, /\bcard\b/i],
+      ignorePatterns: [],
+    },
+  },
+  {
+    id: 'education-counts',
+    name: 'Education Counts / Ministry of Education',
+    sourceLabel: 'Education Counts / Ministry of Education',
+    topic: 'Education data',
+    license: 'CC BY 4.0 for Ministry-owned content',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    termsUrl: 'https://www.educationcounts.govt.nz/site-info/privacy',
+    lessonLicense: 'CC-BY-4.0',
+    quality: 0.92,
+    maxPerRun: 1,
+    changes: 'Automatically reduced to short source-sentence cards with deterministic self-checks; wording is unchanged and sentences may be excerpted. Text only; third-party copyright, photographs, logos, and specifically marked material are excluded. Credit the Ministry of Education; not independently reviewed.',
+    seeds: ['https://www.educationcounts.govt.nz/statistics/schooling/student-numbers'],
+    discoveryIndexes: [],
+    discovery: {
+      allowedHosts: ['www.educationcounts.govt.nz'],
+      allowedPaths: [/^\/statistics\/schooling\/[a-z0-9-]+$/],
+      excludedPaths: [],
+    },
+    extract: {
+      start: /<main\b/i,
+      end: /<\/main>/i,
+      skipClassPatterns: [/caption/i, /\bcard\b/i],
+      ignorePatterns: [/^Updated:/i],
+    },
+  },
 ];
 
 export async function ingestWebSources({
@@ -243,15 +444,22 @@ async function ingestSource({
 }
 
 export function buildWebLesson(source, url, html, retrievedAt = new Date().toISOString()) {
-  const region = sliceHtml(html, source.extract.start, source.extract.end);
-  if (!region) throw new Error(`Could not find the readable content region for ${url}`);
-  const title = extractHtmlTitle(region) || extractHtmlTitle(html);
+  let title;
+  let blocks;
+  if (source.extractor === 'doc-nz') {
+    ({ title, blocks } = extractDocNz(html));
+  } else {
+    const region = sliceHtml(html, source.extract.start, source.extract.end);
+    if (!region) throw new Error(`Could not find the readable content region for ${url}`);
+    title = extractHtmlTitle(region) || extractHtmlTitle(html);
+    if (!title) throw new Error(`Could not find a title for ${url}`);
+    blocks = extractReadableContent(region, {
+      ignorePatterns: source.extract.ignorePatterns,
+      skipClassPatterns: source.extract.skipClassPatterns,
+    });
+  }
   if (!title) throw new Error(`Could not find a title for ${url}`);
-  const blocks = extractReadableContent(region, {
-    ignorePatterns: source.extract.ignorePatterns,
-    skipClassPatterns: source.extract.skipClassPatterns,
-  });
-  if (blocks.filter((block) => block.type === 'paragraph').length < 2) {
+  if (blocks.filter((block) => block.type === 'paragraph').length < 1) {
     throw new Error(`Not enough readable paragraphs for ${url}`);
   }
   const pages = buildCardsFromBlocks(blocks, title);
@@ -277,7 +485,7 @@ export function buildWebLesson(source, url, html, retrievedAt = new Date().toISO
     title,
     topics: [source.topic],
     format: 'cards',
-    licenseLane: 'main',
+    licenseLane: source.lane || 'main',
     lessonLicense: source.lessonLicense,
     accent: ACCENTS[accentIndex],
     durationMinutes: estimateDuration(pages),
@@ -311,6 +519,29 @@ export function buildWebLesson(source, url, html, retrievedAt = new Date().toISO
   };
 }
 
+function extractDocNz(html) {
+  const metaTitle = /<meta[^>]+name=["']Title["'][^>]+content=["']([^"']+)["']/i.exec(html)
+    || /<meta[^>]+content=["']([^"']+)["'][^>]+name=["']Title["']/i.exec(html);
+  const pageTitle = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  const title = stripHtml(metaTitle?.[1] || pageTitle?.[1]?.split(':')[0] || '');
+  const blocks = [{ type: 'heading', level: 1, text: title }];
+  const intro = /<doc-introduction-text[^>]*>([\s\S]*?)<\/doc-introduction-text>/i.exec(html);
+  if (intro) {
+    const text = stripHtml(intro[1]);
+    if (text) blocks.push({ type: 'paragraph', text });
+  }
+  for (const match of html.matchAll(/<doc-resizable-product-card\b([^>]*)>([\s\S]*?)<\/doc-resizable-product-card>/gi)) {
+    const titleMatch = /title=["']([^"']+)["']/i.exec(match[1]);
+    const descriptionMatch = /<template\s+#description[^>]*>([\s\S]*?)<\/template>/i.exec(match[2]);
+    const cardTitle = stripHtml(titleMatch?.[1] || '');
+    const description = stripHtml(descriptionMatch?.[1] || '');
+    if (!cardTitle || description.length < 40) continue;
+    blocks.push({ type: 'heading', level: 2, text: cardTitle });
+    blocks.push({ type: 'paragraph', text: description });
+  }
+  return { title, blocks };
+}
+
 export function buildCardsFromBlocks(blocks, pageTitle) {
   const deduped = dedupeBlocks(blocks);
   let sections = [];
@@ -338,13 +569,23 @@ export function buildCardsFromBlocks(blocks, pageTitle) {
   if (usable.length >= 2 && titledSections.length >= 1) {
     chosen = usable.slice(0, MAX_IDEA_CARDS);
   } else {
-    const paragraphs = deduped
+    const candidates = deduped
       .filter((block) => block.type === 'paragraph' && block.text.length >= 60)
-      .map((block) => block.text)
-      .slice(0, MAX_IDEA_CARDS);
-    chosen = paragraphs.length >= 2
-      ? paragraphs.map((paragraph) => ({ title: '', paragraphs: [paragraph] }))
-      : usable;
+      .map((block) => block.text);
+    const multiSentence = candidates.filter((paragraph) => splitSourceSentences([paragraph]).length >= 2);
+    const paragraphs = (multiSentence.length ? multiSentence : candidates).slice(0, MAX_IDEA_CARDS);
+    if (paragraphs.length >= 2) {
+      chosen = paragraphs.map((paragraph) => ({ title: '', paragraphs: [paragraph] }));
+    } else if (paragraphs.length === 1) {
+      const sentences = splitSourceSentences([paragraphs[0]]).filter((sentence) => sentence.length >= 24);
+      const chunks = [];
+      for (let index = 0; index < sentences.length && chunks.length < MAX_IDEA_CARDS; index += 2) {
+        chunks.push({ title: '', paragraphs: [sentences.slice(index, index + 2).join(' ')] });
+      }
+      chosen = chunks;
+    } else {
+      chosen = usable;
+    }
   }
 
   const pages = [];
