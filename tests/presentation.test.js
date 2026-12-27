@@ -25,6 +25,7 @@ test('finds salient numbers and units deterministically', () => {
   assert.equal(findSalientNumber('In 1884 a filter was invented.').type, 'year');
   assert.equal(findSalientNumber('M249 Squad Automatic Weapon'), null);
   assert.equal(findSalientNumber('There are 2 things.'), null);
+  assert.equal(findSalientNumber('September 17, 2026 Groundwater Basics'), null);
 });
 
 test('builds a guess hook when another same-type number exists', () => {

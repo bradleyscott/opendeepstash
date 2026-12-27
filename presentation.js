@@ -1,4 +1,5 @@
-const NUMBER_PATTERN = /\$?\d[\d,]*(?:\.\d+)?(?:\s?(?:%|percent|million|billion|trillion|thousand|km|kg|mg|cm|mm|miles?|mi|ft|years?|days?|hours?|seconds?))?/gi;
+const NUMBER_PATTERN = /\$?\d+(?:,\d{3})*(?:\.\d+)?(?:\s?(?:%|percent|million|billion|trillion|thousand|km|kg|mg|cm|mm|miles?|mi|ft|years?|days?|hours?|seconds?))?/gi;
+const DATE_PREFIX = /(?:(?:january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec)\.?\s+\d{1,2},?\s+|\d{1,2}\s+(?:january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec)\.?\s+)$/i;
 const RELATED_STOPWORDS = new Set([
   'what', 'when', 'where', 'which', 'while', 'with', 'from', 'that', 'this', 'these', 'those',
   'have', 'has', 'into', 'onto', 'about', 'does', 'your', 'their', 'there', 'they', 'will',
@@ -21,7 +22,7 @@ export function findSalientNumber(text) {
     if (index > 0 && /[A-Za-z]/.test(text[index - 1])) continue;
     const raw = match[0].trim();
     if (!raw) continue;
-    const numericMatch = /^\$?[\d,]+(?:\.\d+)?/.exec(raw);
+    const numericMatch = /^\$?\d+(?:,\d{3})*(?:\.\d+)?/.exec(raw);
     if (!numericMatch) continue;
     const number = numericMatch[0];
     const unit = raw.slice(number.length).trim();
@@ -41,6 +42,8 @@ export function findSalientNumber(text) {
       type = 'measure';
       score = 4;
     } else if (/^(?:1\d{3}|20\d{2})$/.test(normalized)) {
+      const datePrefix = text.slice(Math.max(0, index - 26), index);
+      if (DATE_PREFIX.test(datePrefix)) continue;
       type = 'year';
       score = 3;
     } else if (normalized.includes('.')) {
