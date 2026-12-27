@@ -1,9 +1,10 @@
-const CACHE = 'openlearn-prototype-v11';
+const CACHE = 'openlearn-prototype-fun-v1';
 const ASSETS = [
   '/',
   '/index.html',
   '/styles.css',
   '/app.js',
+  '/presentation.js',
   '/catalog-client.js',
   '/catalog-schema.js',
   '/lessons.js',
