@@ -391,6 +391,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
   .page-recall .explore-chips { min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 5px; }
   .page-recall .explore-chips::-webkit-scrollbar { display: none; }
   .page-recall .explore-chip { flex: 0 0 auto; padding: 6px 8px; font-size: .7rem; white-space: nowrap; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+  .page-stat-card .page-body { gap: 9px; }
+  .page-stat-card h3 { font-size: clamp(1.3rem, 3.6vh, 1.65rem); }
+  .page-stat-card .stat-number { font-size: clamp(2.1rem, 6.1vh, 2.9rem); }
+  .page-stat-card .stat-unit { font-size: clamp(.95rem, 2.3vh, 1.25rem); }
+  .page-stat-card .page-lead { font-size: clamp(.96rem, 2.1vh, 1.08rem); line-height: 1.38; }
+  .page-stat-card .page-detail { padding: 7px 10px 8px; }
+  .page-stat-card .page-detail p:not(.page-detail-label) { font-size: .82rem; line-height: 1.38; }
   .page-image-card { padding-top: 14px; padding-bottom: 48px; }
   .page-body.has-image {
     display: grid; grid-template-columns: 80px minmax(0, 1fr); column-gap: 12px; row-gap: 9px;
@@ -420,6 +427,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
   .page-recall .recall-cloze { font-size: .8rem !important; line-height: 1.35 !important; }
   .page-recall .recall-quote { font-size: .74rem; line-height: 1.32; }
   .page-recall .recall-option { padding: 6px 8px; font-size: .74rem; }
+  .page-stat-card .page-body { gap: 7px; }
+  .page-stat-card h3 { font-size: 1.22rem; }
+  .page-stat-card .stat-number { font-size: 2rem; }
+  .page-stat-card .page-lead { font-size: .93rem; line-height: 1.32; }
+  .page-stat-card .page-detail p:not(.page-detail-label) { font-size: .78rem; line-height: 1.32; }
   .page-image-card { padding-top: 10px; padding-bottom: 42px; }
   .page-body.has-image { grid-template-columns: 68px minmax(0, 1fr); column-gap: 10px; row-gap: 6px; }
   .page-body.has-image .page-image { width: 68px; }
