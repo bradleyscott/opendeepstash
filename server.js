@@ -3,11 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { createReplenishHandler } from './api/replenish.js';
 import { LocalCatalogRepository } from './src/catalog/local-repository.js';
+import { RETIRED_SOURCE_IDS, retireLessonsFromSources } from './src/catalog/retire.js';
 import { ingestEmbedSources } from './src/ingestion/embed-sources.js';
 import { ingestGutenberg } from './src/ingestion/gutenberg.js';
 import { NONCOMMERCIAL_WEB_SOURCES } from './src/ingestion/noncommercial-sources.js';
-import { ingestOurWorldInData } from './src/ingestion/ourworldindata.js';
-import { ingestStatsNz } from './src/ingestion/stats-nz.js';
 import { ingestWebSources } from './src/ingestion/web-sources.js';
 import { ingestWikipedia } from './src/ingestion/wikipedia.js';
 import { createReplenishService, runReplenishmentJob } from './src/replenishment/service.js';
@@ -44,10 +43,6 @@ async function localNoncommercialWebSourcesAdapter(deps) {
   return ingestWebSources({ ...deps, write: true, sources: NONCOMMERCIAL_WEB_SOURCES });
 }
 
-async function localOurWorldInDataAdapter(deps) {
-  return ingestOurWorldInData({ ...deps, write: true });
-}
-
 async function localGutenbergAdapter(deps) {
   return ingestGutenberg({ ...deps, write: true });
 }
@@ -56,18 +51,20 @@ async function localEmbedSourcesAdapter(deps) {
   return ingestEmbedSources({ ...deps, write: true });
 }
 
-async function localStatsNzAdapter(deps) {
-  if (!process.env.STATS_NZ_API_KEY) {
-    return { published: [], skipped: [{ title: 'Stats NZ', reason: 'Skipped: STATS_NZ_API_KEY is not set' }] };
-  }
-  return ingestStatsNz({ ...deps, write: true, apiKey: process.env.STATS_NZ_API_KEY });
+async function localRetireSourcesAdapter({ catalogRepository }) {
+  const result = await retireLessonsFromSources({ catalogRepository, sourceIds: RETIRED_SOURCE_IDS });
+  if (!result.removed) return { published: [], skipped: [] };
+  return {
+    published: [],
+    skipped: [{ title: 'Retired source lessons', reason: `Removed ${result.removed} lesson(s) from: ${RETIRED_SOURCE_IDS.join(', ')}` }],
+  };
 }
 
 function localAdapters(env = process.env) {
   const lanes = new Set((env.SOURCE_LANES || 'main').split(',').map((lane) => lane.trim()).filter(Boolean));
   const adapters = [];
   if (lanes.has('main')) {
-    adapters.push(localWikipediaAdapter, localWebSourcesAdapter, localOurWorldInDataAdapter, localGutenbergAdapter, localStatsNzAdapter);
+    adapters.push(localRetireSourcesAdapter, localWikipediaAdapter, localWebSourcesAdapter, localGutenbergAdapter);
   }
   if (lanes.has('noncommercial')) adapters.push(localNoncommercialWebSourcesAdapter);
   if (lanes.has('embed')) adapters.push(localEmbedSourcesAdapter);

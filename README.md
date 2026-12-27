@@ -30,16 +30,16 @@ Generated catalog files are written to `catalog/` and intentionally ignored by G
 # Advance Wikipedia discovery and merge new lessons into the local catalog
 npm run ingest:wikipedia
 
-# Run all available sources (Stats NZ is skipped if its key is absent)
+# Run the automated source adapters (Stats NZ is retired from automatic replenishment)
 npm run ingest
 
-# Optional live Stats NZ ingestion: set the key in your environment first
+# Historical Stats NZ adapter (retired from the feed until redesigned; key required)
 STATS_NZ_API_KEY=... npm run ingest:stats-nz
 ```
 
 Wikipedia ingestion now walks allowlisted Featured-article category pages using a persisted cursor in `.cache/ingestion-state.json`. It skips already published/rejected titles, merges new lessons into the existing catalog, and publishes in deterministic 20-lesson shards. Running the command again advances to new material instead of rebuilding the same lessons.
 
-Create a Stats NZ subscription key at <https://portal.apis.stats.govt.nz/how-to-subscribe>. Keys are read only from `STATS_NZ_API_KEY`, never written into catalog files or browser code. See `.env.example` for the expected variable name. The configured Stats NZ query comes from the official Aotearoa Data Explorer API guide and can be replaced with filtered Developer API URLs in `content/stats-nz-series.json`.
+Create a Stats NZ subscription key at <https://portal.apis.stats.govt.nz/how-to-subscribe>. Keys are read only from `STATS_NZ_API_KEY`, never written into catalog files or browser code. See `.env.example` for the expected variable name. The Stats NZ adapter is retired from automatic replenishment because raw table-dump lessons did not fit the feed; the adapter, `content/stats-nz-series.json`, and the future OWID grapher adapter remain for a curated single-question data-story format.
 
 ## Consumption-triggered replenishment
 
@@ -61,10 +61,10 @@ The queue consumer and endpoint service logic are tested with in-memory and fake
 - Wikipedia lead and section images when Wikimedia Commons reports a reusable license and creator, shown with credit, license, and file-page links.
 - Mixed deterministic self-recall checks cut from unchanged source material: fill-in-the-gap plus heading/sentence matching, followed by Again / Almost / Got it ratings.
 - Default general-audience content filter: hides lessons aimed at children or young students (for example NASA Space Place, USGS Water Science School, craft/activity pages) and mature-topic lessons (sexual content, explicit violence/self-harm, weapons instructions), while keeping ordinary history and science topics. Existing catalog lessons are filtered client-side too.
-- Main-lane source variety: Wikipedia, NASA Space Place, NASA SVS, USGS Water Science School, NOAA Ocean Service, NIWA, DOC, LINZ place-name stories, GeoNet, Our World in Data grapher data, Project Gutenberg public-domain texts, and configs for MfE / Education Counts where public sites permit automated access.
+- Main-lane source variety: Wikipedia, NASA SVS, DOC, NIWA, LINZ place-name stories, GeoNet, NOAA Ocean Service, Project Gutenberg public-domain texts, and configs for MfE / Education Counts where public sites permit automated access. NASA Space Place and USGS Water Science School remain allowlisted but are filtered as child/student-targeted.
 - Opt-in lanes: `SOURCE_LANES=main,noncommercial,embed` enables CC BY-NC sources (Te Ara, NZHistory, OpenStax, MIT OCW) plus official embed/metadata sources (PhET, allowlisted YouTube channels via API key, Te Papa collection metadata via API key). Default is `main` only.
-- Optional credentialed sources: Stats NZ (`STATS_NZ_API_KEY`), trusted YouTube (`YOUTUBE_API_KEY`), Te Papa metadata (`TEPAPA_API_KEY`). Missing keys fail closed with a skipped status.
-- Data-table pages for data-oriented sources.
+- Optional credentialed sources: trusted YouTube (`YOUTUBE_API_KEY`) and Te Papa metadata (`TEPAPA_API_KEY`); missing keys fail closed with a skipped status. Stats NZ is retired from automatic replenishment.
+- Data-table pages for data-oriented sources are reference views, not automatic feed lessons; Stats NZ and OWID auto-ingestion are disabled until a curated single-question data-story format with a designed visual is built.
 - Topic diversity penalties and an adjustable exploration setting.
 - “Why this?” explanations, an inspectable learning profile, saved lessons, and full local reset.
 - Browser local storage only: no account, analytics, backend, or remote behavioral events.

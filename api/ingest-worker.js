@@ -1,10 +1,9 @@
 import { QueueClient } from '@vercel/queue';
+import { RETIRED_SOURCE_IDS, retireLessonsFromSources } from '../src/catalog/retire.js';
 import { VercelBlobCatalogRepository } from '../src/catalog/vercel-blob-repository.js';
 import { ingestEmbedSources } from '../src/ingestion/embed-sources.js';
 import { ingestGutenberg } from '../src/ingestion/gutenberg.js';
 import { NONCOMMERCIAL_WEB_SOURCES } from '../src/ingestion/noncommercial-sources.js';
-import { ingestOurWorldInData } from '../src/ingestion/ourworldindata.js';
-import { ingestStatsNz } from '../src/ingestion/stats-nz.js';
 import { ingestWebSources, WEB_SOURCES } from '../src/ingestion/web-sources.js';
 import { ingestWikipedia } from '../src/ingestion/wikipedia.js';
 import { runReplenishmentJob } from '../src/replenishment/service.js';
@@ -46,19 +45,17 @@ async function noncommercialWebSourcesAdapter(deps) {
   });
 }
 
-async function ourWorldInDataAdapter(deps) {
-  return ingestOurWorldInData({ ...deps, write: true, cacheDir: null });
-}
-
 async function gutenbergAdapter(deps) {
   return ingestGutenberg({ ...deps, write: true, cacheDir: null });
 }
 
-async function statsNzAdapter(deps) {
-  if (!process.env.STATS_NZ_API_KEY) {
-    return { published: [], skipped: [{ title: 'Stats NZ', reason: 'Skipped: STATS_NZ_API_KEY is not set' }] };
-  }
-  return ingestStatsNz({ ...deps, write: true, cacheDir: null });
+async function retireSourcesAdapter({ catalogRepository }) {
+  const result = await retireLessonsFromSources({ catalogRepository, sourceIds: RETIRED_SOURCE_IDS });
+  if (!result.removed) return { published: [], skipped: [] };
+  return {
+    published: [],
+    skipped: [{ title: 'Retired source lessons', reason: `Removed ${result.removed} lesson(s) from: ${RETIRED_SOURCE_IDS.join(', ')}` }],
+  };
 }
 
 async function embedSourcesAdapter(deps) {
@@ -69,7 +66,9 @@ export function createAdapters(env = process.env) {
   const lanes = enabledLanes(env);
   const adapters = [];
   if (lanes.has('main')) {
-    adapters.push(wikipediaAdapter, mainWebSourcesAdapter, ourWorldInDataAdapter, gutenbergAdapter, statsNzAdapter);
+    // Stats NZ and OWID raw-table lessons are retired until a curated
+    // single-question data-story format exists (see AGENTS.md).
+    adapters.push(retireSourcesAdapter, wikipediaAdapter, mainWebSourcesAdapter, gutenbergAdapter);
   }
   if (lanes.has('noncommercial')) adapters.push(noncommercialWebSourcesAdapter);
   if (lanes.has('embed')) adapters.push(embedSourcesAdapter);
