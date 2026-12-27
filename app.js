@@ -1,5 +1,6 @@
 import { lessons as demoLessons, topics as demoTopics } from './lessons.js';
 import { CatalogClient } from './catalog-client.js';
+import { isLessonAppropriate } from './content-policy.js';
 import { applySignal, cleanProfile, describeScore, emptyProfile, rankLessons } from './recommender.js';
 
 const PROFILE_KEY = 'openlearn.profile.v1';
@@ -716,6 +717,7 @@ function handleVisibility(entries) {
 async function initializeCatalog() {
   catalogClient = new CatalogClient({
     seenIds: profile.events.map((event) => event.lessonId),
+    lessonFilter: isLessonAppropriate,
   });
   loadingMore = true;
   let initialLessons = [];

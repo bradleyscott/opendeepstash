@@ -39,6 +39,8 @@ Current deployment: Vercel project `opendeepstash`, production URL <https://open
 - The personal MVP uses source-level trust and automated publication from narrow trusted-source allowlists; per-lesson human editorial review is not a product requirement.
 - Prefer deterministic/extractive transformations and source-provided assessments. Do not use generative AI to rewrite factual claims or create unverified quizzes for automatic publication.
 - Every automatically published lesson must display its source, revision, transformations, and "automatically adapted; not independently reviewed" status. Provide report/hide/source-disable controls and fail closed when rights or source quality signals are unclear.
+- Apply the shared `content-policy.js` gate to both ingestion and the PWA catalog client: the default feed is general-audience only and filters out lessons targeted at children or young students (NASA Space Place, USGS Water Science School, craft/activity pages) and mature topics (sexual content, explicit violence/self-harm, weapons instructions). Keep content with ordinary historical or scientific mentions in the general feed.
+- Keep source audience metadata (`provenance.audience`) and the derived content-policy fields consistent across adapters; do not remove the client-side filter, because it also hides older catalog lessons generated before the policy existed.
 
 ## Naming
 

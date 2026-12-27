@@ -56,6 +56,19 @@ test('progressively fetches shards and excludes seen or duplicate lessons', asyn
   assert.equal(client.hasMore, false);
 });
 
+test('excludes lessons rejected by the content filter', async () => {
+  const client = new CatalogClient({
+    lessonFilter: (item) => item.id !== 'blocked',
+    fetchImpl: fetchCatalog({
+      '/catalog/index.json': { version: 1, shards: [{ url: '/catalog/one.json' }], firstShard: '/catalog/one.json' },
+      '/catalog/one.json': { version: 1, index: 1, lessons: [lesson('blocked'), lesson('allowed')], nextShard: null },
+    }),
+  });
+  const batch = await client.nextBatch();
+  assert.deepEqual(batch.lessons.map((item) => item.id), ['allowed']);
+  assert.equal(client.hasMore, false);
+});
+
 test('skips invalid lessons and empty shards without publishing them', async () => {
   const client = new CatalogClient({
     fetchImpl: fetchCatalog({

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { evaluateLessonAppropriateness } from '../../content-policy.js';
 import { readCatalogLessons, writeCatalog } from '../catalog/store.js';
 import { mergeLessons } from '../catalog/merge.js';
 import { buildConciseCard } from './cards.js';
@@ -45,6 +46,11 @@ export async function ingestOurWorldInData({
     try {
       const chart = await fetchOwidChart(config, { cacheDir, ...fetchOptions });
       const lesson = buildOwidLesson(config, chart, retrievedAt);
+      const policy = evaluateLessonAppropriateness(lesson);
+      if (!policy.appropriate) {
+        skipped.push({ title: config.slug, reason: `Filtered by content policy: ${policy.reason}` });
+        continue;
+      }
       const current = existing.find((item) => item.id === lesson.id);
       if (current && current.contentVersion === lesson.contentVersion) {
         skipped.push({ title: config.slug, reason: 'Unchanged since last run' });

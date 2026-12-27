@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { evaluateLessonAppropriateness } from '../../content-policy.js';
 import { readCatalogLessons, writeCatalog } from '../catalog/store.js';
 import { mergeLessons } from '../catalog/merge.js';
 import { FileIngestionStateStore } from '../state/file-store.js';
@@ -149,6 +150,13 @@ export async function ingestWikipedia({
         retrievedAt,
         imageSets.get(String(page.pageid)) || null,
       );
+      const policy = evaluateLessonAppropriateness(lesson);
+      if (!policy.appropriate) {
+        rejectedIds.add(String(page.pageid));
+        rejectedTitles.add(page.title);
+        skipped.push({ title: page.title, reason: `Filtered by content policy: ${policy.reason}` });
+        continue;
+      }
       published.push(lesson);
       publishedIds.add(String(page.pageid));
       publishedTitles.add(page.title);

@@ -1,7 +1,7 @@
 import { CATALOG_VERSION, validateLesson } from './catalog-schema.js';
 
 export class CatalogClient {
-  constructor({ indexUrl = '/catalog/index.json', fetchImpl = fetch, seenIds = [] } = {}) {
+  constructor({ indexUrl = '/catalog/index.json', fetchImpl = fetch, seenIds = [], lessonFilter = null } = {}) {
     this.indexUrl = indexUrl;
     this.fetchImpl = fetchImpl;
     this.seenIds = new Set(seenIds);
@@ -9,6 +9,7 @@ export class CatalogClient {
     this.consumedShards = new Set();
     this.nextShardUrl = null;
     this.initialized = false;
+    this.lessonFilter = typeof lessonFilter === 'function' ? lessonFilter : null;
   }
 
   async initialize() {
@@ -37,6 +38,7 @@ export class CatalogClient {
       for (const lesson of shard.lessons) {
         const errors = validateLesson(lesson);
         if (errors.length || this.loadedIds.has(lesson.id) || this.seenIds.has(lesson.id)) continue;
+        if (this.lessonFilter && !this.lessonFilter(lesson)) continue;
         this.loadedIds.add(lesson.id);
         lessons.push(lesson);
       }

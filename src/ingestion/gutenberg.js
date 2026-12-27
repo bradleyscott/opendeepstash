@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { evaluateLessonAppropriateness } from '../../content-policy.js';
 import { readCatalogLessons, writeCatalog } from '../catalog/store.js';
 import { mergeLessons } from '../catalog/merge.js';
 import { fetchText } from './http.js';
@@ -61,6 +62,11 @@ export async function ingestGutenberg({
       const selected = essays.slice(cursor, cursor + limit);
       for (const essay of selected) {
         const lesson = buildGutenbergLesson(book, essay, retrievedAt);
+        const policy = evaluateLessonAppropriateness(lesson);
+        if (!policy.appropriate) {
+          skipped.push({ title: lesson.title, reason: `Filtered by content policy: ${policy.reason}` });
+          continue;
+        }
         const current = existing.find((item) => item.id === lesson.id);
         if (current && current.contentVersion === lesson.contentVersion) {
           skipped.push({ title: lesson.title, reason: 'Unchanged since last run' });

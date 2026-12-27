@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { evaluateLessonAppropriateness } from '../../content-policy.js';
 import { readCatalogLessons, writeCatalog } from '../catalog/store.js';
 import { mergeLessons } from '../catalog/merge.js';
 import { fetchJson, fetchText } from './http.js';
@@ -69,6 +70,11 @@ export async function ingestPhet({
     try {
       const html = await fetchText(sim.pageUrl, { cacheDir, ...fetchOptions });
       const lesson = buildPhetLesson(sim, html, retrievedAt);
+      const policy = evaluateLessonAppropriateness(lesson);
+      if (!policy.appropriate) {
+        skipped.push({ title: lesson.title, source: 'PhET', reason: `Filtered by content policy: ${policy.reason}` });
+        continue;
+      }
       const current = existing.find((item) => item.id === lesson.id);
       if (current && current.contentVersion === lesson.contentVersion) {
         skipped.push({ title: lesson.title, source: 'PhET', reason: 'Unchanged since last run' });
@@ -206,6 +212,11 @@ export async function ingestYouTube({
           topic: channel.topic,
           retrievedAt,
         });
+        const policy = evaluateLessonAppropriateness(lesson);
+        if (!policy.appropriate) {
+          skipped.push({ title: lesson.title, source: 'Trusted YouTube', reason: `Filtered by content policy: ${policy.reason}` });
+          continue;
+        }
         published.push(lesson);
         existingIds.add(id);
         break;
@@ -327,6 +338,11 @@ export async function ingestTePapa({
       for (const record of records) {
         const lesson = buildTepapaLesson(record, query, retrievedAt);
         if (!lesson || existingIds.has(lesson.id)) continue;
+        const policy = evaluateLessonAppropriateness(lesson);
+        if (!policy.appropriate) {
+          skipped.push({ title: lesson.title, source: 'Te Papa Collections API', reason: `Filtered by content policy: ${policy.reason}` });
+          continue;
+        }
         published.push(lesson);
         existingIds.add(lesson.id);
         break;

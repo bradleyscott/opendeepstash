@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { evaluateLessonAppropriateness } from '../../content-policy.js';
 import { readCatalogLessons, writeCatalog } from '../catalog/store.js';
 import { mergeLessons } from '../catalog/merge.js';
 import { fetchText } from './http.js';
@@ -27,6 +28,11 @@ export async function ingestStatsNz({
       validateStatsConfig(config);
       const table = await fetchStatsNzTable(config, { apiKey, cacheDir, ...fetchOptions });
       const lesson = buildStatsNzLesson(config, table, retrievedAt);
+      const policy = evaluateLessonAppropriateness(lesson);
+      if (!policy.appropriate) {
+        skipped.push({ title: config.title || config.id, reason: `Filtered by content policy: ${policy.reason}` });
+        continue;
+      }
       const current = existing.find((item) => item.id === lesson.id);
       if (current && current.contentVersion === lesson.contentVersion) {
         skipped.push({ title: config.title || config.id, reason: 'Unchanged since last run' });

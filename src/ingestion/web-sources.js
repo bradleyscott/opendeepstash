@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { evaluateLessonAppropriateness } from '../../content-policy.js';
 import { readCatalogLessons, writeCatalog } from '../catalog/store.js';
 import { buildConciseCard, MAX_IDEA_CARDS } from './cards.js';
 import { extractHtmlTitle, extractLinks, extractReadableContent, sliceHtml } from './html.js';
@@ -17,6 +18,7 @@ export const WEB_SOURCES = [
     name: 'NASA Space Place',
     sourceLabel: 'NASA Space Place',
     topic: 'Space and Earth science',
+    audience: 'children',
     license: 'Public domain (NASA)',
     licenseUrl: 'https://www.nasa.gov/nasa-brand-center/images-and-media/',
     termsUrl: 'https://www.nasa.gov/nasa-brand-center/',
@@ -62,6 +64,7 @@ export const WEB_SOURCES = [
     name: 'USGS Water Science School',
     sourceLabel: 'USGS Water Science School',
     topic: 'Earth science',
+    audience: 'young-students',
     license: 'Public domain (USGS)',
     licenseUrl: 'https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits',
     termsUrl: 'https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits',
@@ -421,8 +424,11 @@ async function ingestSource({
     try {
       const html = await fetchText(url, options);
       const lesson = buildWebLesson(source, url, html, retrievedAt);
+      const policy = evaluateLessonAppropriateness(lesson);
       const current = nextLessons.find((item) => item.id === lesson.id);
-      if (current && current.contentVersion === lesson.contentVersion) {
+      if (!policy.appropriate) {
+        skipped.push({ title: lesson.title, source: source.name, reason: `Filtered by content policy: ${policy.reason}` });
+      } else if (current && current.contentVersion === lesson.contentVersion) {
         skipped.push({ title: lesson.title, source: source.name, reason: 'Unchanged since last run' });
       } else {
         replaceLesson(nextLessons, lesson);
@@ -505,6 +511,7 @@ export function buildWebLesson(source, url, html, retrievedAt = new Date().toISO
       reviewStatus: 'auto-published',
       autoAdapted: true,
       presentationVersion: WEB_PRESENTATION_VERSION,
+      audience: source.audience || 'general',
       sourceUrl: url,
       contentHash,
       transformations: [
