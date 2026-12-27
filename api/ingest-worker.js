@@ -1,6 +1,6 @@
 import { QueueClient } from '@vercel/queue';
+import { RETIRED_SOURCE_IDS, retireLessonsFromSources } from '../src/catalog/retire.js';
 import { VercelBlobCatalogRepository } from '../src/catalog/vercel-blob-repository.js';
-import { ingestStatsNz } from '../src/ingestion/stats-nz.js';
 import { ingestWebSources } from '../src/ingestion/web-sources.js';
 import { ingestWikipedia } from '../src/ingestion/wikipedia.js';
 import { runReplenishmentJob } from '../src/replenishment/service.js';
@@ -23,11 +23,13 @@ async function webSourcesAdapter(deps) {
   return ingestWebSources({ ...deps, write: true, cacheDir: null });
 }
 
-async function statsNzAdapter(deps) {
-  if (!process.env.STATS_NZ_API_KEY) {
-    return { published: [], skipped: [{ title: 'Stats NZ', reason: 'Skipped: STATS_NZ_API_KEY is not set' }] };
-  }
-  return ingestStatsNz({ ...deps, write: true, cacheDir: null });
+async function retireSourcesAdapter({ catalogRepository }) {
+  const result = await retireLessonsFromSources({ catalogRepository, sourceIds: RETIRED_SOURCE_IDS });
+  if (!result.removed) return { published: [], skipped: [] };
+  return {
+    published: [],
+    skipped: [{ title: 'Retired source lessons', reason: `Removed ${result.removed} lesson(s) from: ${RETIRED_SOURCE_IDS.join(', ')}` }],
+  };
 }
 
 async function processReplenishment(message) {
@@ -38,7 +40,7 @@ async function processReplenishment(message) {
   const result = await runReplenishmentJob({
     stateStore,
     catalogRepository,
-    adapters: [wikipediaAdapter, webSourcesAdapter, statsNzAdapter],
+    adapters: [retireSourcesAdapter, wikipediaAdapter, webSourcesAdapter],
     request: message,
   });
   console.log('Content replenishment result', JSON.stringify({

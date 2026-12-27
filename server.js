@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { createReplenishHandler } from './api/replenish.js';
 import { LocalCatalogRepository } from './src/catalog/local-repository.js';
-import { ingestStatsNz } from './src/ingestion/stats-nz.js';
+import { RETIRED_SOURCE_IDS, retireLessonsFromSources } from './src/catalog/retire.js';
 import { ingestWebSources } from './src/ingestion/web-sources.js';
 import { ingestWikipedia } from './src/ingestion/wikipedia.js';
 import { createReplenishService, runReplenishmentJob } from './src/replenishment/service.js';
@@ -36,11 +36,13 @@ async function localWebSourcesAdapter(deps) {
   return ingestWebSources({ ...deps, write: true });
 }
 
-async function localStatsNzAdapter(deps) {
-  if (!process.env.STATS_NZ_API_KEY) {
-    return { published: [], skipped: [{ title: 'Stats NZ', reason: 'Skipped: STATS_NZ_API_KEY is not set' }] };
-  }
-  return ingestStatsNz({ ...deps, write: true, apiKey: process.env.STATS_NZ_API_KEY });
+async function localRetireSourcesAdapter({ catalogRepository }) {
+  const result = await retireLessonsFromSources({ catalogRepository, sourceIds: RETIRED_SOURCE_IDS });
+  if (!result.removed) return { published: [], skipped: [] };
+  return {
+    published: [],
+    skipped: [{ title: 'Retired source lessons', reason: `Removed ${result.removed} lesson(s) from: ${RETIRED_SOURCE_IDS.join(', ')}` }],
+  };
 }
 
 const localService = createReplenishService({
@@ -51,7 +53,7 @@ const localService = createReplenishService({
       runReplenishmentJob({
         stateStore: localStateStore,
         catalogRepository: localCatalogRepository,
-        adapters: [localWikipediaAdapter, localWebSourcesAdapter, localStatsNzAdapter],
+        adapters: [localRetireSourcesAdapter, localWikipediaAdapter, localWebSourcesAdapter],
         request: payload,
       }).then((result) => {
         if (result.skipped) console.log(`Local replenishment skipped: ${result.reason}`);

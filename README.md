@@ -30,16 +30,16 @@ Generated catalog files are written to `catalog/` and intentionally ignored by G
 # Advance Wikipedia discovery and merge new lessons into the local catalog
 npm run ingest:wikipedia
 
-# Run all available sources (Stats NZ is skipped if its key is absent)
+# Run the automated source adapters (Stats NZ is retired from automatic replenishment)
 npm run ingest
 
-# Optional live Stats NZ ingestion: set the key in your environment first
+# Historical Stats NZ adapter (retired from the feed until redesigned; key required)
 STATS_NZ_API_KEY=... npm run ingest:stats-nz
 ```
 
 Wikipedia ingestion now walks allowlisted Featured-article category pages using a persisted cursor in `.cache/ingestion-state.json`. It skips already published/rejected titles, merges new lessons into the existing catalog, and publishes in deterministic 20-lesson shards. Running the command again advances to new material instead of rebuilding the same lessons.
 
-Create a Stats NZ subscription key at <https://portal.apis.stats.govt.nz/how-to-subscribe>. Keys are read only from `STATS_NZ_API_KEY`, never written into catalog files or browser code. See `.env.example` for the expected variable name. The configured Stats NZ query comes from the official Aotearoa Data Explorer API guide and can be replaced with filtered Developer API URLs in `content/stats-nz-series.json`.
+Create a Stats NZ subscription key at <https://portal.apis.stats.govt.nz/how-to-subscribe>. Keys are read only from `STATS_NZ_API_KEY`, never written into catalog files or browser code. See `.env.example` for the expected variable name. The Stats NZ adapter is currently retired from automatic replenishment because raw table-dump lessons did not fit the feed; the adapter and `content/stats-nz-series.json` remain for a future curated data-story format.
 
 ## Consumption-triggered replenishment
 
@@ -61,7 +61,7 @@ The queue consumer and endpoint service logic are tested with in-memory and fake
 - Wikipedia lead and section images when Wikimedia Commons reports a reusable license and creator, shown with credit, license, and file-page links.
 - Mixed deterministic self-recall checks cut from unchanged source material: fill-in-the-gap plus heading/sentence matching, followed by Again / Almost / Got it ratings.
 - Main-lane source variety beyond Wikipedia: NASA Space Place, USGS Water Science School, and NOAA Ocean Service lessons generated from allowlisted pages with explicit attribution and fail-closed extraction.
-- Data-table pages for data-oriented sources.
+- Data-table pages for data-oriented sources are reference views, not automatic feed lessons; Stats NZ auto-ingestion is retired until a curated data-story format is built.
 - Topic diversity penalties and an adjustable exploration setting.
 - “Why this?” explanations, an inspectable learning profile, saved lessons, and full local reset.
 - Browser local storage only: no account, analytics, backend, or remote behavioral events.

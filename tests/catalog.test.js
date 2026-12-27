@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assertValidLessons, validateLesson } from '../catalog-schema.js';
+import { retireLessonsFromSources } from '../src/catalog/retire.js';
 import { writeCatalog } from '../src/catalog/store.js';
 
 function lesson(id = 'wikipedia-123') {
@@ -58,6 +59,27 @@ test('rejects pages without content', () => {
 
 test('rejects duplicate lesson ids', () => {
   assert.throws(() => assertValidLessons([lesson(), lesson()]), /Duplicate lesson id/);
+});
+
+test('retires lessons from disabled sources without touching other lessons', async () => {
+  const retired = lesson('stats-nz-1');
+  retired.provenance.sourceId = 'stats-nz';
+  const kept = lesson('wikipedia-1');
+  const writes = [];
+  const repository = {
+    lessons: [retired, kept],
+    async readLessons() { return [...this.lessons]; },
+    async publish({ lessons }) { writes.push(lessons); this.lessons = [...lessons]; return { lessonCount: lessons.length }; },
+  };
+  const first = await retireLessonsFromSources({ catalogRepository: repository, sourceIds: ['stats-nz'] });
+  assert.equal(first.removed, 1);
+  assert.deepEqual(repository.lessons.map((item) => item.id), ['wikipedia-1']);
+  assert.equal(writes.length, 1);
+
+  const second = await retireLessonsFromSources({ catalogRepository: repository, sourceIds: ['stats-nz'] });
+  assert.equal(second.removed, 0);
+  assert.equal(second.index, null);
+  assert.equal(writes.length, 1);
 });
 
 test('writes deterministic paginated catalog shards', async () => {
