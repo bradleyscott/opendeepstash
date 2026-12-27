@@ -1,5 +1,6 @@
 import { lessons as demoLessons, topics as demoTopics } from './lessons.js';
 import { CatalogClient } from './catalog-client.js';
+import { buildNumberHook, isQuestionCard, suggestRelatedLessons } from './presentation.js';
 import { applySignal, cleanProfile, describeScore, emptyProfile, rankLessons } from './recommender.js';
 
 const PROFILE_KEY = 'openlearn.profile.v1';
@@ -96,6 +97,9 @@ function appendLessons(rankedLessons) {
     license.href = lesson.source.licenseUrl;
     license.textContent = `${lesson.source.license} ↗`;
     fragment.querySelector('.change-note').textContent = lesson.source.changes;
+    fragment.querySelector('.adaptation-badge').textContent = lesson.provenance?.autoAdapted
+      ? 'Auto-adapted · not independently reviewed'
+      : 'Demo lesson';
 
     const pages = fragment.querySelector('.pages');
     const progress = fragment.querySelector('.page-progress');
@@ -117,6 +121,7 @@ function appendLessons(rankedLessons) {
       [...pages.children].forEach((page, pageIndex) => {
         page.inert = pageIndex !== currentPage;
         page.setAttribute('aria-hidden', String(pageIndex !== currentPage));
+        page.classList.toggle('is-current', pageIndex === currentPage);
       });
       [...progress.children].forEach((dot, dotIndex) => dot.classList.toggle('active', dotIndex === currentPage));
       previousButton.disabled = currentPage === 0;
@@ -188,6 +193,7 @@ function appendLessons(rankedLessons) {
     feed.append(fragment);
     visibilityObserver.observe(article);
   }
+  fillExploreChips();
   updateSavedCount();
 }
 
@@ -242,11 +248,19 @@ function enableMouseDragging(pages, getCurrentPage, goToPage) {
 
 function renderPage(page, lesson, index) {
   const section = document.createElement('section');
-  section.className = page.image ? 'page page-image-card' : page.recall ? 'page page-recall' : 'page';
-  section.setAttribute('aria-label', `Page ${index + 1} of ${lesson.pages.length}`);
-
   const ideaCount = ideaCountFor(lesson);
   const isIdeaCard = Boolean(page.lead) && !page.recall && !page.quiz;
+  const questionCard = isIdeaCard && isQuestionCard(page);
+  const numberHook = isIdeaCard && !questionCard ? buildNumberHook(page, lesson, index) : null;
+  const classes = ['page'];
+  if (page.image) classes.push('page-image-card');
+  if (page.recall) classes.push('page-recall');
+  if (questionCard) classes.push('page-question-card');
+  if (numberHook?.kind === 'guess') classes.push('page-guess-card');
+  if (numberHook?.kind === 'stat') classes.push('page-stat-card');
+  section.className = classes.join(' ');
+  section.setAttribute('aria-label', `Page ${index + 1} of ${lesson.pages.length}`);
+
   if (isIdeaCard && !page.image) {
     const motif = document.createElement('div');
     motif.className = 'page-motif';
@@ -270,33 +284,24 @@ function renderPage(page, lesson, index) {
     title.textContent = page.title;
     body.append(title);
   }
-  if (page.lead) {
-    const lead = document.createElement('p');
-    lead.className = 'page-lead';
-    lead.textContent = page.lead;
-    body.append(lead);
-  }
+
   const paragraphs = page.text || [];
-  if (page.lead && paragraphs.length) {
-    const detail = document.createElement('div');
-    detail.className = 'page-detail';
-    const label = document.createElement('p');
-    label.className = 'page-detail-label';
-    label.textContent = 'Supporting detail';
-    detail.append(label);
-    for (const paragraph of paragraphs) {
-      const text = document.createElement('p');
-      text.textContent = paragraph;
-      detail.append(text);
-    }
-    body.append(detail);
-  } else {
-    for (const paragraph of paragraphs) {
-      const text = document.createElement('p');
-      text.textContent = paragraph;
-      body.append(text);
+  const detail = page.lead && paragraphs.length ? renderDetail(paragraphs) : null;
+  if (numberHook?.kind === 'stat') body.append(renderStatCallout(numberHook.number));
+
+  if (numberHook?.kind === 'guess') appendGuessContent(body, page, numberHook, detail, section);
+  else {
+    if (page.lead) body.append(renderLead(page.lead));
+    if (detail) body.append(detail);
+    else if (!page.lead) {
+      for (const paragraph of paragraphs) {
+        const text = document.createElement('p');
+        text.textContent = paragraph;
+        body.append(text);
+      }
     }
   }
+
   if (page.bullets) {
     const list = document.createElement('ul');
     for (const item of page.bullets) {
@@ -325,6 +330,77 @@ function renderPage(page, lesson, index) {
   return section;
 }
 
+function renderLead(text, extraClass = '') {
+  const lead = document.createElement('p');
+  lead.className = `page-lead${extraClass ? ` ${extraClass}` : ''}`;
+  lead.textContent = text;
+  return lead;
+}
+
+function renderDetail(paragraphs) {
+  const detail = document.createElement('div');
+  detail.className = 'page-detail';
+  const label = document.createElement('p');
+  label.className = 'page-detail-label';
+  label.textContent = 'Supporting detail';
+  detail.append(label);
+  for (const paragraph of paragraphs) {
+    const text = document.createElement('p');
+    text.textContent = paragraph;
+    detail.append(text);
+  }
+  return detail;
+}
+
+function appendGuessContent(body, page, hook, detail, section) {
+  const cue = document.createElement('p');
+  cue.className = 'guess-cue';
+  cue.textContent = 'Guess the number';
+  const lead = renderLead(hook.maskedLead, 'guess-lead');
+  const options = document.createElement('div');
+  options.className = 'guess-options';
+  if (detail) detail.hidden = true;
+  let answered = false;
+  hook.options.forEach((option, optionIndex) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'guess-option';
+    button.textContent = option;
+    button.addEventListener('click', () => {
+      if (answered) return;
+      answered = true;
+      [...options.children].forEach((item) => { item.disabled = true; });
+      const correct = optionIndex === hook.correctIndex;
+      button.classList.add(correct ? 'correct' : 'incorrect');
+      if (!correct && options.children[hook.correctIndex]) options.children[hook.correctIndex].classList.add('correct');
+      lead.textContent = page.lead;
+      lead.classList.add('answered');
+      cue.textContent = correct ? 'Nailed it' : 'Answer';
+      if (detail) detail.hidden = false;
+      section.classList.add('guess-answered');
+    });
+    options.append(button);
+  });
+  body.append(cue, lead, options);
+  if (detail) body.append(detail);
+}
+
+function renderStatCallout(number) {
+  const callout = document.createElement('div');
+  callout.className = 'stat-callout';
+  const value = document.createElement('span');
+  value.className = 'stat-number';
+  value.textContent = number.number;
+  callout.append(value);
+  if (number.unit) {
+    const unit = document.createElement('span');
+    unit.className = 'stat-unit';
+    unit.textContent = number.unit;
+    callout.append(unit);
+  }
+  return callout;
+}
+
 function renderLessonImage(image) {
   const figure = document.createElement('figure');
   figure.className = 'page-image';
@@ -333,11 +409,19 @@ function renderLessonImage(image) {
   element.alt = image.alt || '';
   element.loading = 'lazy';
   element.decoding = 'async';
+  element.title = 'Enlarge image';
   if (image.width && image.height) {
     element.width = image.width;
     element.height = image.height;
   }
   element.addEventListener('error', () => figure.remove());
+
+  const zoomButton = document.createElement('button');
+  zoomButton.type = 'button';
+  zoomButton.className = 'page-image-button';
+  zoomButton.setAttribute('aria-label', `Enlarge image${image.alt ? `: ${image.alt}` : ''}`);
+  zoomButton.append(element);
+  zoomButton.addEventListener('click', () => openImageDialog(image));
 
   const caption = document.createElement('figcaption');
   const creditWrap = document.createElement('span');
@@ -360,8 +444,39 @@ function renderLessonImage(image) {
   licenseWrap.append(license);
   caption.append(creditWrap, licenseWrap);
 
-  figure.append(element, caption);
+  figure.append(zoomButton, caption);
   return figure;
+}
+
+function openImageDialog(image) {
+  let dialog = document.querySelector('#image-dialog');
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = 'image-dialog';
+    dialog.className = 'image-dialog';
+    dialog.innerHTML = '<div class="image-dialog-inner"><button type="button" class="icon-button image-dialog-close" aria-label="Close image">×</button><img class="image-dialog-img" alt=""><p class="image-dialog-caption"></p></div>';
+    document.body.append(dialog);
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+    dialog.querySelector('.image-dialog-close').addEventListener('click', () => dialog.close());
+  }
+  const img = dialog.querySelector('.image-dialog-img');
+  img.src = image.url;
+  img.alt = image.alt || '';
+  const caption = dialog.querySelector('.image-dialog-caption');
+  caption.replaceChildren();
+  const credit = document.createElement('a');
+  credit.href = image.pageUrl;
+  credit.target = '_blank';
+  credit.rel = 'noopener noreferrer';
+  credit.textContent = image.credit;
+  const license = document.createElement('a');
+  license.href = image.licenseUrl;
+  license.target = '_blank';
+  license.rel = 'noopener noreferrer';
+  license.textContent = image.license;
+  caption.append('Image: ', credit, ' · ', license);
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open', '');
 }
 
 function ideaCountFor(lesson) {
@@ -543,7 +658,7 @@ function renderRecall(recall, lesson) {
           entry.append(context);
         }
         const options = document.createElement('div');
-        options.className = 'recall-options';
+        options.className = item.kind === 'heading' ? 'recall-options heading-options' : 'recall-options';
         item.options.forEach((optionText, optionIndex) => {
           const button = document.createElement('button');
           button.type = 'button';
@@ -627,9 +742,52 @@ function renderRecall(recall, lesson) {
     ratings.append(button);
   }
 
-  result.append(ratingLabel, ratings);
+  const explore = document.createElement('div');
+  explore.className = 'explore';
+  explore.dataset.lessonId = lesson.id;
+  explore.hidden = true;
+  result.append(ratingLabel, ratings, explore);
   wrapper.append(revealButton, result);
   return wrapper;
+}
+
+function fillExploreChips() {
+  for (const container of feed.querySelectorAll('.explore')) {
+    const lesson = lessonCatalog.find((item) => item.id === container.dataset.lessonId);
+    if (!lesson) continue;
+    const related = suggestRelatedLessons(lesson, lessonCatalog, 3)
+      .filter((target) => feed.querySelector(`[data-lesson-id="${CSS.escape(target.id)}"]`));
+    container.replaceChildren();
+    if (!related.length) {
+      container.hidden = true;
+      continue;
+    }
+    const label = document.createElement('p');
+    label.className = 'explore-label';
+    label.textContent = 'Keep exploring';
+    const chips = document.createElement('div');
+    chips.className = 'explore-chips';
+    for (const target of related) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'explore-chip';
+      chip.textContent = target.title;
+      chip.title = `Go to ${target.title}`;
+      chip.addEventListener('click', () => {
+        const article = feed.querySelector(`[data-lesson-id="${CSS.escape(target.id)}"]`);
+        if (!article) return;
+        article.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+        showToast(`Next curiosity: ${target.title}`);
+      });
+      chips.append(chip);
+    }
+    container.append(label, chips);
+    container.hidden = false;
+  }
+}
+
+function prefersReducedMotion() {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function appendClozePrompt(container, prompt, answer, reveal) {
