@@ -58,6 +58,7 @@ The queue consumer and endpoint service logic are tested with in-memory and fake
 - Local personalization from topic choices, saves, “more/less,” completion, bounded dwell time, skips, quiz/recall results, and self-rated recall confidence.
 - Progressive generated-catalog loading in ranked batches when the learner gets close to the end, with catalog-index refresh for newly appended shards and low-water replenishment requests.
 - Concise source cards: up to four key-idea pages per lesson, each with a lead sentence and at most one short supporting sentence; full text remains available through continuous reading and the source link.
+- Visible question-led hook cards (the source question and answer appear together), deterministic guess-the-number on later cards, big-number stat cards, tap-to-zoom licensed images, “Keep exploring” rabbit-hole chips, compact expandable provenance, and subtle card/reveal motion.
 - Wikipedia lead and section images when Wikimedia Commons reports a reusable license and creator, shown with credit, license, and file-page links.
 - Mixed deterministic self-recall checks cut from unchanged source material: fill-in-the-gap plus heading/sentence matching, followed by Again / Almost / Got it ratings.
 - Default general-audience content filter: hides lessons aimed at children or young students (for example NASA Space Place, USGS Water Science School, craft/activity pages) and mature-topic lessons (sexual content, explicit violence/self-harm, weapons instructions), while keeping ordinary history and science topics. Existing catalog lessons are filtered client-side too.
@@ -77,6 +78,7 @@ The NASA video and poster require a network connection. Streaming the video cont
 - `index.html` — application shell and dialogs.
 - `styles.css` — responsive feed, lesson, motion, and accessibility styles.
 - `app.js` — rendering, interaction, local event capture, and persistence.
+- `presentation.js` — pure, tested helpers for question/reveal, number hooks, and related-lesson rabbit holes.
 - `lessons.js` — six demo lessons with per-lesson source and rights metadata.
 - `recommender.js` — pure, tested content-based ranking and profile updates.
 - `catalog-schema.js` — browser-safe lesson schema validator shared by client and server.
